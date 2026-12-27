@@ -1,0 +1,7 @@
+*.nes
+*.a26
+*.bin
+*.cue
+*.ppm
+host/nes_host
+host/nes_host.arm
