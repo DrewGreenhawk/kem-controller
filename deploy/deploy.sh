@@ -4,6 +4,7 @@
 cd "$(dirname "$0")/.." || exit 1
 B=/var/volatile/flash/kem/bin          # mtd9, nearly full
 G=/var/volatile/flash2/kem/bin         # mtd10
+N=/var/volatile/flash2                 # NES emulator and .nes files
 SP=/var/volatile/flash2/kem/splash
 fail() { echo "FAILED: $1 -- launcher not changed"; exit 1; }
 for m in /var/volatile/flash /var/volatile/flash2; do
@@ -24,9 +25,11 @@ put bin/doom.arm        "$B/doom"
 put bin/menu.arm        "$G/menu"
 put bin/lightsout.arm   "$G/lightsout.arm"
 put bin/simon.arm       "$G/simon.arm"
+put emulator/infones/host/nes_kem.arm "$N/nes_kem.arm"
 for f in splash/*.rle; do put "$f" "$SP/${f##*/}"; done
 # launcher last, so a failed copy above leaves the old one in place
 L=/var/volatile/flash/kem/launch.sh
 cp deploy/launch.sh $L.new && chmod 755 $L.new && cmp deploy/launch.sh $L.new && mv $L.new $L || fail launch.sh
 sync
+for r in mspacman.nes supermario.nes; do [ -f "$N/$r" ] || echo "note: $N/$r is missing (not in the repo, supply your own)"; done
 echo "=== INSTALLED. Power-cycle to see it. ==="

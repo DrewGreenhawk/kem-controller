@@ -38,7 +38,7 @@ ROMs are NOT in the repo (copyright) — supply your own `.nes` (owned dumps / h
    is landscape and the panels are portrait).
 
 ## KEM device port (`infones/host/InfoNES_System_kem.cpp`) - WORKS ON HARDWARE
-Ms. Pac-Man confirmed playable on the KEM on 2026-12-27, run from RAM.
+Ms. Pac-Man and Super Mario Bros. (both mapper 0) confirmed playable on the KEM on 2026-12-27.
 
 - **fb0** = NES game, 256x240 centered 1x. **fb1** = HUD, drawn once.
 - **Input** = event0 via KEYMAP_GAME: 1=Up 2=Down 3=Left 4=Right 8=A 9=B 10=Select 11=Start;

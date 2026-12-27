@@ -26,8 +26,9 @@ so a brief blink per update — fine, or add a no-reset path to ledctl later).
 
 ## Menu integration
 The menu (`src/buttons.c`, on the KEM as `/var/volatile/flash2/kem/bin/menu`) exits with a code
-that `deploy/launch.sh` maps to a game: 42 Sidecar Hero, 43 Doom, 44 Lights Out, 45 Simon.
-To add a game in rows 5-7: give it a code in `action()`, add a `row()` in `render()`, and add a
+that `deploy/launch.sh` maps to a game: 42 Sidecar Hero, 43 Doom, 44 Lights Out, 45 Simon,
+46 Ms. Pac-Man, 47 Super Mario Bros. (NES, see `emulator/README.md`).
+To add a game in row 7: give it a code in `action()`, add a `row()` in `render()`, and add a
 line to `launch.sh`. Put the binary on flash2; the other partition is nearly full.
 
 ## Splash red sweep

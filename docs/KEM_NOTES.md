@@ -2,6 +2,20 @@
 
 Written 2026-12-26 from the Claude Code session logs, the project files and the saved notes. Covers the work done that day: deploying the color UI, mapping the button LEDs, and lighting the menu, Swarm and Doom. The custom firmware, games and splash already existed, and how they were made is not covered here.
 
+## Update 2026-12-27: NES games, six-game menu
+
+- Menu rows 5 and 6 open NES games through the emulator in `emulator/` (see its README). Row 7 is free.
+
+| Row | Buttons | Game | Exit code |
+|---|---|---|---|
+| 5 pink | 5 or 12 | Ms. Pac-Man | 46 |
+| 6 red | 6 or 13 | Super Mario Bros. | 47 |
+
+- On the KEM: `/var/volatile/flash2/nes_kem.arm`, `mspacman.nes` and `supermario.nes`. **The `.nes` files are copyrighted and must never be committed.**
+- The game runs at 60 fps; the panel refreshes about 27 times a second. No sound.
+- The panel shows new pixels only after `FBIOPAN_DISPLAY`, which blocks for about 36 ms.
+- To go back to the four-game launcher: copy `launch.sh.four` over `launch.sh` and power-cycle.
+
 ## Update 2026-12-27: four-game menu
 
 Installed on the KEM. The user confirmed the menu, games and splash sweep after a reboot. The Simon early-press fix was also confirmed after a reboot; the Lights Out win flash was confirmed from RAM, then installed.
@@ -56,7 +70,7 @@ Nothing is outstanding.
 1. `/etc/init.d/whiteharbor.sh` mounts `/dev/mtdblock9` (jffs2, 2 MB) at `/var/volatile/flash`, then runs `/opt/kem/launch.sh`.
 2. The launcher in use is `/var/volatile/flash/kem/launch.sh`. It reads `/opt/kem/kem.conf`, runs the stock `/bin/ipphone` for 5 s, then kills it.
 3. It mounts `/dev/mtdblock10` at `/var/volatile/flash2` and plays the 39-frame splash.
-4. It loops on `menu`. Exit code 42 opens Swarm, 43 Doom, 44 Lights Out, 45 Simon.
+4. It loops on `menu`. Exit code 42 opens Swarm, 43 Doom, 44 Lights Out, 45 Simon, 46 Ms. Pac-Man, 47 Super Mario Bros.
 
 Don't add an `fbset` call: the 16bpp reset turned the color display gray.
 
@@ -66,15 +80,16 @@ In `/var/volatile/flash2/kem/bin` (mtd10; put new games here):
 
 | File | Purpose |
 |---|---|
-| `menu` | Four-game menu (`bin/menu.arm`) |
+| `menu` | Six-game menu (`bin/menu.arm`) |
 | `lightsout.arm`, `simon.arm` | Games |
 
-In `/var/volatile/flash/kem` (mtd9, 276 KB free at last check):
+In `/var/volatile/flash/kem` (mtd9, 272 KB free at last check):
 
 | File | Purpose |
 |---|---|
-| `launch.sh` | Current launcher: splash sweep, four-game menu (falls back to `bin/buttons` if `menu` is missing) |
-| `launch.sh.doom` | Previous: two-game menu with twinkle, Swarm and Doom lights |
+| `launch.sh` | Current launcher: splash sweep, six-game menu (falls back to `bin/buttons` if `menu` is missing) |
+| `launch.sh.four` | Previous: four-game menu |
+| `launch.sh.doom` | Before that: two-game menu with twinkle, Swarm and Doom lights |
 | `launch.sh.swarm` | Before that: twinkle and Swarm lights |
 | `launch.sh.twinkle` | Before that: twinkle only |
 | `launch.sh.bak` | Original, no lights |
@@ -205,7 +220,7 @@ Original md5 `111c04b0c74ee5b17b9ff7bea1b6d1e1`, patched `bd6e278181f05e63d11f6f
 
 Only needed to reinstall everything. Installs the current build from the repo. `deploy/deploy.sh` only copies files (it never erases or formats), skips unchanged ones, stops if either partition isn't mounted, and replaces the launcher last. **It was tested against a simulated KEM on the PC but has never run on the real one.** Get the user's OK first.
 
-1. In the repo: `tar czf kem_bundle.tar.gz bin kem_led/ledctl deploy splash`
+1. In the repo: `tar czf kem_bundle.tar.gz bin kem_led/ledctl deploy splash emulator/infones/host/nes_kem.arm`
 2. Over serial, run `ps`. Freeze the extra `-sh` with `kill -STOP <pid>` (not the shell you're using), kill `launch.sh`, then `killall menu` (or `buttons`), `killall ledctl` and `dmesg -n 1`.
 3. Disconnect and run `python deploy/send_kem.py COM7 kem_bundle.tar.gz`. Wait for SUCCESS.
 4. Reconnect and run `mkdir -p /tmp/kem && cd /tmp/kem && tar xzf /tmp/rootfs.sqsh && sh deploy/deploy.sh`.

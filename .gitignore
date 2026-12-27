@@ -6,3 +6,8 @@ kem_bundle.tar.gz
 dump*.bin
 new_full*.bin
 *rootfs*.bin
+
+# game ROMs are copyrighted: never commit
+*.nes
+*.NES
+kem-emulator*.bundle

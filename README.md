@@ -17,6 +17,7 @@ Shared source of truth between two agents:
 - `deploy/`   launcher, deploy script, serial sender, splash LED-sweep snippet
 - `splash/`   the 39 splash frames
 - `backup/`   older launchers, `/opt/kem` config, Doom data, original project, patch script (see its README)
+- `emulator/` NES emulator (InfoNES) ported to the KEM. Game files are not included
 - `docs/`     `KEM_NOTES.md` (device internals, LED/GPIO map, rules), `GAMES.md`
 - `kem_color_deploy_twinkle.tar.gz`  older packaged build with the two-game menu, kept for rollback
 
@@ -27,5 +28,5 @@ Host logic tests: `gcc -O2 -fcommon -DHOST_BUILD ...`
 Menu, Lights Out and Simon (Zig): `zig cc -target arm-linux-musleabi -mcpu=arm926ej_s -Os -std=gnu99 -static -s -o <out>.arm <src> -lm`
 
 ## Games
-Four-game menu in `src/buttons.c` (`bin/menu.arm`; `bin/buttons.arm` is the original two-game menu).
+Six-game menu in `src/buttons.c` (`bin/menu.arm`; `bin/buttons.arm` is the original two-game menu).
 Lights Out and Simon — see `docs/GAMES.md`. Sidecar Hero (rhythm) in `src/swarm2.c`.

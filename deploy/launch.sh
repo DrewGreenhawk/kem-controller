@@ -9,6 +9,8 @@ KEYMAP_GAME="521,113,59,182,119,523,234,514,115,158,114,513,352,139"
 B=/var/volatile/flash/kem/bin
 # menu, Lights Out and Simon live on the bigger partition (mtd10); $B is nearly full
 G=/var/volatile/flash2/kem/bin
+# NES emulator and its .nes files (not in the repo: supply your own)
+N=/var/volatile/flash2
 WAD=/opt/kem/doom1.wad
 [ -f /var/volatile/flash/kem/doom1.wad ] && WAD=/var/volatile/flash/kem/doom1.wad
 /bin/ipphone >/dev/null 2>&1 &
@@ -40,7 +42,7 @@ SWEEP_STEP=600000   # microseconds; 7 steps = 4.2 s, splash = 4.27 s from a cold
     # only one program may drive the LEDs: let the sweep finish before twinkle
     wait $SWEEPPID 2>/dev/null
 }
-# four-game menu; fall back to the original two-game one if it isn't installed
+# six-game menu; fall back to the original two-game one if it isn't installed
 MENU="$G/menu"; [ -x "$MENU" ] || MENU="$B/buttons"
 while true; do
     # twinkle the button LEDs while the menu is up; they go dark when it exits
@@ -58,4 +60,6 @@ while true; do
     }
     [ $rc -eq 44 ] && "$G/lightsout.arm" 14 "$KEYMAP_GAME"
     [ $rc -eq 45 ] && "$G/simon.arm" 14 "$KEYMAP_GAME"
+    [ $rc -eq 46 ] && "$N/nes_kem.arm" "$N/mspacman.nes" "$KEYMAP_GAME"
+    [ $rc -eq 47 ] && "$N/nes_kem.arm" "$N/supermario.nes" "$KEYMAP_GAME"
 done

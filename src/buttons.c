@@ -4,7 +4,9 @@
  *   Row 2 (button 2 or 9)  -> Simon        (rc 45)
  *   Row 3 (button 3 or 10) -> Sidecar Hero (rc 42)
  *   Row 4 (button 4 or 11) -> Doom         (rc 43)
- *   Rows 5-7 are free and just light up when pressed. Page 1/2 do nothing here.
+ *   Row 5 (button 5 or 12) -> Ms. Pac-Man  (rc 46, NES)
+ *   Row 6 (button 6 or 13) -> Super Mario  (rc 47, NES)
+ *   Row 7 is free and just lights up when pressed. Page 1/2 do nothing here.
  * argv[2] = KEYMAP_ALL: input codes for buttons 1-14, then page 1, page 2.
  * Build: zig cc -target arm-linux-musleabi -mcpu=arm926ej_s -Os -std=gnu99 -static -s
  *        -o bin/menu.arm src/buttons.c -lm
@@ -19,7 +21,7 @@
 
 /* Exit code for a button index (0-13 side, 14 page 1, 15 page 2), 0 = none. */
 static int action(int idx){
-    static const int rc[ROWS]={44,45,42,43,0,0,0};
+    static const int rc[ROWS]={44,45,42,43,46,47,0};
     return idx>=0&&idx<14?rc[idx%ROWS]:0;
 }
 static void row(Canvas*c,int r,uint16_t fill,uint16_t edge,const char*name){
@@ -35,14 +37,16 @@ static void render(Canvas*c,int s,const int*held){
     row(c,1,rgb565(75,25,100),rgb565(190,110,240),"SIMON");
     row(c,2,rgb565(18,42,100),rgb565(90,140,250),"SIDECAR HERO");
     row(c,3,rgb565(20,80,36),rgb565(80,210,110),"DOOM");
-    for(int r=4;r<ROWS;r++)
+    row(c,4,rgb565(115,30,75),rgb565(255,130,190),"MS PAC-MAN");
+    row(c,5,rgb565(120,20,15),rgb565(250,90,70),"SUPER MARIO");
+    for(int r=6;r<ROWS;r++)
         row(c,r,held[s*ROWS+r]>0?rgb565(235,60,60):rgb565(18,18,25),rgb565(45,45,60),"");
 }
 #ifdef HOST_BUILD
 int main(void){
-    int held[16]={0};held[5]=1;
+    int held[16]={0};held[6]=1;
     Canvas c=canvas_new(PW,PH);render(&c,0,held);gfx_save_raw(&c,"menu.raw");
-    static const int want[16]={44,45,42,43,0,0,0,44,45,42,43,0,0,0,0,0};
+    static const int want[16]={44,45,42,43,46,47,0,44,45,42,43,46,47,0,0,0};
     for(int i=0;i<16;i++)if(action(i)!=want[i]){printf("action(%d) FAIL\n",i);return 1;}
     printf("actions ok\n");return 0;
 }
