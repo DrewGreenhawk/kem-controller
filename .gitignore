@@ -1,2 +1,8 @@
 # built on demand, see docs/KEM_NOTES.md
 kem_bundle.tar.gz
+
+# firmware images: never publish (Cisco code; a full dump also holds data unique to one unit)
+*.sqsh
+dump*.bin
+new_full*.bin
+*rootfs*.bin

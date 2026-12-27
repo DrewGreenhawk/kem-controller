@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Recreate the patched binaries from the originals. Checks MD5s before and after.
   patch_binaries.py swarm bin/swarm2.arm out     -> bin/swarm2_led.arm (reports mispresses)
-  patch_binaries.py doom  <original doom> out    -> bin/doom.arm (buttons 8/9 strafe)
+  patch_binaries.py doom backup/originals/doom.arm out
+                                                 -> bin/doom.arm (buttons 8/9 strafe)
 """
 import hashlib, struct, sys
 
