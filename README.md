@@ -15,14 +15,15 @@ Shared source of truth between two agents:
 - `bin/`      cross-compiled ARM binaries (`arm-linux-gnueabi`, static)
 - `kem_led/`  button LED library, `ledctl` (source + ARM binary), tests
 - `deploy/`   launcher, deploy script, serial sender, splash LED-sweep snippet
+- `splash/`   the 39 splash frames
 - `docs/`     `KEM_NOTES.md` (device internals, LED/GPIO map, rules), `GAMES.md`
-- `kem_color_deploy_twinkle.tar.gz`  previous full bundle, two-game menu (the only copy here of `doom` and the splash frames)
+- `kem_color_deploy_twinkle.tar.gz`  older packaged build with the two-game menu, kept for rollback
 
 ## Build
 `arm-linux-gnueabi-gcc -O2 -march=armv5te -static -fcommon <src> -lm -o <out>.arm`
 Host logic tests: `gcc -O2 -fcommon -DHOST_BUILD ...`
 
-Menu and Lights Out (Zig): `zig cc -target arm-linux-musleabi -mcpu=arm926ej_s -Os -std=gnu99 -static -s -o <out>.arm <src> -lm`
+Menu, Lights Out and Simon (Zig): `zig cc -target arm-linux-musleabi -mcpu=arm926ej_s -Os -std=gnu99 -static -s -o <out>.arm <src> -lm`
 
 ## Games
 Four-game menu in `src/buttons.c` (`bin/menu.arm`; `bin/buttons.arm` is the original two-game menu).

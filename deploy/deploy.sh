@@ -1,29 +1,32 @@
 #!/bin/sh
-cd "$(dirname "$0")" || exit 1
-mkdir -p /var/volatile/flash/kem/bin
-cp fbsplash buttons swarm2 swarm2_led doom /var/volatile/flash/kem/bin/ || { echo "BIN copy FAILED"; exit 1; }
-# ledctl may be running (menu twinkle), so swap it in instead of overwriting it
-cp ledctl /var/volatile/flash/kem/bin/ledctl.new && mv /var/volatile/flash/kem/bin/ledctl.new /var/volatile/flash/kem/bin/ledctl || { echo "LEDCTL copy FAILED"; exit 1; }
-chmod +x /var/volatile/flash/kem/bin/*
-# remove dead weight: the OLD falling-dot game, replaced by swarm2 and no longer launched
-rm -f /var/volatile/flash/kem/bin/swarm && echo "removed old swarm binary (freed space)"
-cp launch.sh /var/volatile/flash/kem/launch.sh || { echo "launch copy FAILED"; exit 1; }
-chmod +x /var/volatile/flash/kem/launch.sh
-# splash lives on the big config-fs2 partition (mtd10), mounted at /var/volatile/flash2
-mkdir -p /var/volatile/flash2
-if ! mount | grep -q /var/volatile/flash2; then
-    mount -t jffs2 /dev/mtdblock10 /var/volatile/flash2 2>/dev/null || {
-        echo "formatting config-fs2 (mtd10)..."; flash_eraseall /dev/mtd10 2>/dev/null
-        mount -t jffs2 /dev/mtdblock10 /var/volatile/flash2
-    }
-fi
+# Install the current build on the KEM from an unpacked bundle (see docs/KEM_NOTES.md).
+# Only copies files: it never formats or erases a partition. Unchanged files are skipped.
+cd "$(dirname "$0")/.." || exit 1
+B=/var/volatile/flash/kem/bin          # mtd9, nearly full
+G=/var/volatile/flash2/kem/bin         # mtd10
 SP=/var/volatile/flash2/kem/splash
-rm -rf "$SP"; mkdir -p "$SP"
-if cp splash/*.rle "$SP"/ 2>/dev/null && [ "$(ls "$SP"/*.rle 2>/dev/null|wc -l)" = "$(ls splash/*.rle|wc -l)" ]; then
-    echo "splash: installed on mtd10 ($(du -sk "$SP"|awk '{print $1}')K, $(ls "$SP"/*.rle|wc -l) frames)"
-else
-    echo "splash: copy FAILED"; rm -rf "$SP"
-fi
-rm -rf /var/volatile/flash/kem/splash   # free the small partition of any old splash
+fail() { echo "FAILED: $1 -- launcher not changed"; exit 1; }
+for m in /var/volatile/flash /var/volatile/flash2; do
+    mount | grep -q " $m " || fail "$m is not mounted"
+done
+# remove first: there is no room on mtd9 for two copies, and the old one may be running
+put() {
+    cmp -s "$1" "$2" && { echo "same     $2"; return; }
+    rm -f "$2"; cp "$1" "$2" && chmod 755 "$2" && cmp "$1" "$2" || fail "$2"
+    echo "updated  $2"
+}
+mkdir -p "$B" "$G" "$SP" || fail mkdir
+put kem_led/ledctl      "$B/ledctl"
+put bin/fbsplash.arm    "$B/fbsplash"
+put bin/buttons.arm     "$B/buttons"   # original menu, used only if $G/menu is missing
+put bin/swarm2_led.arm  "$B/swarm2_led"
+put bin/doom.arm        "$B/doom"
+put bin/menu.arm        "$G/menu"
+put bin/lightsout.arm   "$G/lightsout.arm"
+put bin/simon.arm       "$G/simon.arm"
+for f in splash/*.rle; do put "$f" "$SP/${f##*/}"; done
+# launcher last, so a failed copy above leaves the old one in place
+L=/var/volatile/flash/kem/launch.sh
+cp deploy/launch.sh $L.new && chmod 755 $L.new && cmp deploy/launch.sh $L.new && mv $L.new $L || fail launch.sh
 sync
-echo "=== INSTALLED (color UI + Doom + rhythm Swarm). Power-cycle to see it. ==="
+echo "=== INSTALLED. Power-cycle to see it. ==="

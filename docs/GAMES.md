@@ -17,7 +17,7 @@ LEDs use the existing `ledctl`.
   round count = score. Pads = the 14 side buttons.
 - Run: `simon.arm 14 "521,113,59,182,119,523,234,514,115,158,114,513,352,139"`
 - Page-2 (516) quit; after game over, any button starts a new game.
-- Known quirk: presses made during WATCH are queued and count as answers.
+- Presses during WATCH and the red game-over lights are ignored; Page-2 quits at any time.
 - Tested: `simontest.c` 5/5 (replay advances, wrong press ends, growth, range).
 
 ## LEDs

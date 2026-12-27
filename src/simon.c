@@ -1,6 +1,9 @@
 /* Simon for the KEM. Watch a growing sequence of green button-flashes, then
  * repeat it on the buttons. One wrong press = game over; your round count is
  * the score. Pads = the 14 side buttons. LEDs via ledctl; screen mirrors play.
+ * Presses made while the sequence plays are ignored (Page 2 still quits).
+ * Build: zig cc -target arm-linux-musleabi -mcpu=arm926ej_s -Os -std=gnu99 -static -s
+ *        -o bin/simon.arm src/simon.c -lm
  * argv[2] = KEYMAP_GAME (button codes 1..14 in order). */
 #include "gfx.h"
 #include "simon_core.h"
@@ -41,6 +44,16 @@ static void draw(FB*f0,int h0,FB*f1,int h1,Canvas*a,Canvas*b,int round,int phase
     render(a,0,round,phase,active); render(b,1,round,phase,active);
     if(h0)fb_blit(f0,a); if(h1)fb_blit(f1,b);
 }
+/* The KEM's 32-bit kernel sends 16-byte events; a 64-bit time_t libc could differ. */
+_Static_assert(sizeof(struct input_event)==16,"input_event must match the KEM kernel");
+/* wait ms, then throw away any presses made so far; returns 1 if one was quit */
+static int pause_ignoring_keys(int evfd,long ms){
+    struct input_event ev; int quit=0;
+    msleep(ms);
+    while(read(evfd,&ev,sizeof ev)==(int)sizeof ev)
+        if(ev.type==EV_KEY&&ev.value==1&&ev.code==Q_CODE)quit=1;
+    return quit;
+}
 /* wait for next key-down; returns code, or -1 on quit */
 static int wait_key(int evfd){
     struct input_event ev;
@@ -60,7 +73,9 @@ int main(int argc,char**argv){
     EDGE=rgb565(70,70,92);WHT=rgb565(240,240,250);LBL=rgb565(150,150,175);
     int evfd=open("/dev/input/event0",O_RDONLY|O_NONBLOCK);
     FB fb0,fb1; int h0=(fb_open(&fb0,"/dev/fb0")==0),h1=(fb_open(&fb1,"/dev/fb1")==0);
-    Canvas ca=canvas_new(PW,PH),cb=canvas_new(PW,PH);
+    /* static, not malloc: Zig's ARMv5 malloc doesn't link (needs atomics) */
+    static uint16_t pa[PW*PH],pb[PW*PH];
+    Canvas ca={PW,PH,pa},cb={PW,PH,pb};
     srand((unsigned)time(0));
     SimGame g; int best=0;
 newgame:
@@ -68,11 +83,11 @@ newgame:
     for(;;){
         sim_add(&g);                                   /* next round */
         /* WATCH: play the sequence */
-        draw(&fb0,h0,&fb1,h1,&ca,&cb,g.len,0,-1); msleep(600);
+        draw(&fb0,h0,&fb1,h1,&ca,&cb,g.len,0,-1); if(pause_ignoring_keys(evfd,600)){ led_off(); return 0; }
         for(int i=0;i<g.len;i++){
             int pad=g.seq[i]; char s[16]; snprintf(s,sizeof s,"%d green",pad+1);
-            led(s); draw(&fb0,h0,&fb1,h1,&ca,&cb,g.len,0,pad); msleep(420);
-            led_off(); draw(&fb0,h0,&fb1,h1,&ca,&cb,g.len,0,-1); msleep(180);
+            led(s); draw(&fb0,h0,&fb1,h1,&ca,&cb,g.len,0,pad); if(pause_ignoring_keys(evfd,420)){ led_off(); return 0; }
+            led_off(); draw(&fb0,h0,&fb1,h1,&ca,&cb,g.len,0,-1); if(pause_ignoring_keys(evfd,180)){ led_off(); return 0; }
         }
         /* YOUR TURN */
         draw(&fb0,h0,&fb1,h1,&ca,&cb,g.len,1,-1);
@@ -87,7 +102,7 @@ newgame:
             if(r==-1){                                 /* GAME OVER */
                 if(g.len-1>best)best=g.len-1;
                 led("1 red 2 red 3 red 4 red 5 red 6 red 7 red 8 red 9 red 10 red 11 red 12 red 13 red 14 red");
-                draw(&fb0,h0,&fb1,h1,&ca,&cb,g.len-1,2,-1); msleep(1500); led_off();
+                draw(&fb0,h0,&fb1,h1,&ca,&cb,g.len-1,2,-1); if(pause_ignoring_keys(evfd,1500)){ led_off(); return 0; } led_off();
                 int k=wait_key(evfd); if(k<0){ return 0; } goto newgame;
             }
             if(r==2){ draw(&fb0,h0,&fb1,h1,&ca,&cb,g.len,1,-1); msleep(350); done=1; }

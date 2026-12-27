@@ -4,7 +4,7 @@ Written 2026-12-26 from the Claude Code session logs, the project files and the 
 
 ## Update 2026-12-27: four-game menu
 
-Installed and confirmed on the KEM by the user after a reboot, except the Lights Out win flash, which was confirmed from RAM and then installed.
+Installed on the KEM. The user confirmed the menu, games and splash sweep after a reboot. The Lights Out win flash and the Simon early-press fix were confirmed from RAM, then installed.
 
 - New menu (`src/buttons.c`, installed as `menu`): one color row per side button. Page 1 and Page 2 do nothing on the menu.
 
@@ -18,9 +18,11 @@ Installed and confirmed on the KEM by the user after a reboot, except the Lights
 
 - Red LED sweep during the splash: 7 steps of 0.6 s (4.2 s). The splash takes 4.27 s uncached. The launcher waits for the sweep before starting twinkle.
 - Lights Out flashes all 16 buttons green for 3 s on a win.
+- Simon ignores presses made while the sequence plays; Page 2 still quits.
+- The user wants the old launchers and `bin/swarm2` **kept on the KEM** for rollback. Don't delete them.
 - **The KEM's `sleep` rejects fractions** (`sleep 0.25` fails at once). Use `usleep` with microseconds.
 - Zig's `malloc` doesn't link for this ARMv5 target. Use static buffers.
-- **Don't deploy `kem_color_deploy_twinkle.tar.gz` as it is:** it has the old launcher and brings back the two-game menu.
+- `kem_color_deploy_twinkle.tar.gz` is the older packaged build: it brings back the two-game menu. See "Full deploy procedure".
 
 ## Current state
 
@@ -78,7 +80,7 @@ In `/var/volatile/flash/kem` (mtd9, 276 KB free at last check):
 | `launch.sh.bak` | Original, no lights |
 | `bin/ledctl` | LED tool |
 | `bin/swarm2_led` | Patched Swarm (in use) |
-| `bin/swarm2` | Original Swarm; the `.bak` and `.twinkle` launchers need it |
+| `bin/swarm2` | Original Swarm, same file as `bin/swarm2.arm`; the `.bak` and `.twinkle` launchers need it |
 | `bin/doom` | Patched in place; there was no room for a second copy |
 | `bin/buttons`, `bin/fbsplash` | Original two-game menu and splash player, unmodified |
 
@@ -99,7 +101,7 @@ In `<project folder>`:
 | `kem_led/` | LED driver (`kem_led.c/.h`), `ledctl` source and ARM binary, tests, Makefile |
 | `send_kem.py` | Serial file sender |
 
-This work now lives in the git repo. `src/` has source for the menu, Lights Out, Simon, `swarm2` and `fbsplash`; there is none for `doom`.
+This work now lives in the git repo. `src/` has source for the menu, Lights Out, Simon, `swarm2` and `fbsplash`; there is none for `doom`. `bin/doom.arm` is the patched Doom and `splash/` holds the splash frames.
 
 ## LED wiring
 
@@ -201,11 +203,17 @@ Original md5 `111c04b0c74ee5b17b9ff7bea1b6d1e1`, patched `bd6e278181f05e63d11f6f
 
 ## Full deploy procedure
 
-Only needed to reinstall everything. It installs the **previous** two-game build; afterwards, copy `bin/menu.arm` (as `menu`), `lightsout.arm` and `simon.arm` to `/var/volatile/flash2/kem/bin/` and install `deploy/launch.sh`. This was done once with an earlier build of the color archive. **The twinkle archive's `deploy.sh` has never been run on the KEM**; its contents were installed file by file.
+Only needed to reinstall everything. Installs the current build from the repo. `deploy/deploy.sh` only copies files (it never erases or formats), skips unchanged ones, stops if either partition isn't mounted, and replaces the launcher last. **It was tested against a simulated KEM on the PC but has never run on the real one.** Get the user's OK first.
 
-**Warning:** `deploy.sh` runs `flash_eraseall /dev/mtd10` if the splash partition won't mount. That would also erase the menu, Lights Out and Simon. Check with `mount` that `/var/volatile/flash2` is already mounted, which skips that step, and get the user's OK first.
+1. In the repo: `tar czf kem_bundle.tar.gz bin kem_led/ledctl deploy splash`
+2. Over serial, run `ps`. Freeze the extra `-sh` with `kill -STOP <pid>` (not the shell you're using), kill `launch.sh`, then `killall menu` (or `buttons`), `killall ledctl` and `dmesg -n 1`.
+3. Disconnect and run `python deploy/send_kem.py COM7 kem_bundle.tar.gz`. Wait for SUCCESS.
+4. Reconnect and run `mkdir -p /tmp/kem && cd /tmp/kem && tar xzf /tmp/rootfs.sqsh && sh deploy/deploy.sh`.
+5. Wait for `=== INSTALLED`, then power-cycle. Don't pull power before that.
 
-1. Over serial, run `ps`. Freeze the extra `-sh` with `kill -STOP <pid>` (not the shell you're using), kill `launch.sh`, then `killall buttons`, `killall ledctl` and `dmesg -n 1`.
-2. Disconnect and run `python send_kem.py COM7 kem_color_deploy_twinkle.tar.gz`. Wait for SUCCESS (about 5 minutes).
-3. Reconnect and run `cd /tmp`, `tar xzf /tmp/rootfs.sqsh`, `sh colordeploy/deploy.sh`.
-4. Wait for `=== INSTALLED`, then power-cycle. Don't pull power before that.
+### The older packaged image
+
+`kem_color_deploy_twinkle.tar.gz` is kept as the packaged two-game build, including patched binaries. Two cautions:
+
+- Its own `colordeploy/deploy.sh` runs `flash_eraseall /dev/mtd10` if the splash partition won't mount, which would also erase the menu, Lights Out and Simon. Check with `mount` that `/var/volatile/flash2` is mounted first.
+- That script has never been run on the KEM; its contents were installed file by file. It also puts back the two-game launcher.
