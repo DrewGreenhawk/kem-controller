@@ -6,7 +6,7 @@ ARMv5 ARM926EJ-S ~300MHz, embedded Linux 3.4, BusyBox 1.23.1).
 
 Shared source of truth between two agents:
 - **Chat (cloud):** writes/tests game logic + graphics + splash (no hardware access).
-- **Claude Code (Drew's PC):** deploys over serial (COM7), hardware-tests, owns the
+- **Claude Code (local PC):** deploys over serial (COM7), hardware-tests, owns the
   live "twinkle" build, `ledctl`, and the patched stock binaries.
 
 ## Layout
