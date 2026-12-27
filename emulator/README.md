@@ -37,27 +37,30 @@ ROMs are NOT in the repo (copyright) — supply your own `.nes` (owned dumps / h
 3. Pick the NES pad -> KEM button mapping and the screen fit (likely rotate 90° since NES
    is landscape and the panels are portrait).
 
-## KEM device port (`host/InfoNES_System_kem.cpp`) — READY TO TEST
-Written and built for ARMv5 (`nes_kem.arm`, ~637KB). Verified in cloud: compiles,
-HUD panel renders correctly, game-blit uses the same RGB555->24bpp path proven by
-the Ms. Pac-Man screenshot. NOT yet run on hardware.
+## KEM device port (`infones/host/InfoNES_System_kem.cpp`) - WORKS ON HARDWARE
+Ms. Pac-Man confirmed playable on the KEM on 2026-12-27, run from RAM.
 
-- **fb0** = NES game, 256x240 centered 1x, direct 24bpp blit.
-- **fb1** = HUD (NES logo + ROM title + control legend), drawn once.
-- **Input** = /dev/input/event0 via KEYMAP_GAME. Default map: 1=Up 2=Down 3=Left
-  4=Right 8=A 9=B 10=Select 11=Start; Page-2 (516) quits. Remap in `main()`'s
-  `nesbit[]` table on hardware as needed.
-- **`InfoNES_Wait()` is a no-op on purpose** — runs uncapped so the fps line prints
-  max speed. Once we know it's playable, add a 60fps cap there.
+- **fb0** = NES game, 256x240 centered 1x. **fb1** = HUD, drawn once.
+- **Input** = event0 via KEYMAP_GAME: 1=Up 2=Down 3=Left 4=Right 8=A 9=B 10=Select 11=Start;
+  Page-2 (516) quits. Those 8 buttons glow green while a game runs. Remap in `main()`'s `nesbit[]`.
+- **The panel only shows new pixels after `FBIOPAN_DISPLAY`.** Without it the game runs unseen.
+  That ioctl blocks for about 36 ms, so a child process does it and the game keeps its speed.
 
-### Build (device)
-`arm-linux-gnueabi-g++ -O2 -march=armv5te -static -fcommon -fpermissive -w -I ../src ../src/InfoNES.cpp ../src/InfoNES_Mapper.cpp ../src/InfoNES_pAPU.cpp ../src/K6502.cpp InfoNES_System_kem.cpp -lm -o nes_kem.arm`
-(needs `gfx.h` + `_pal.inc`, both in `host/`). Or just use the prebuilt `host/nes_kem.arm`.
+| Measured on the KEM | |
+|---|---|
+| Uncapped, no refresh (first build) | 108-109 fps title, 102-104 in play |
+| Uncapped, refresh in the same process | 22 fps |
+| Uncapped, refresh in a child process | about 97 fps |
+| Capped (default) | 60 fps, panel refreshes about 27 times/s |
 
-### Speed test
-1. Copy `nes_kem.arm` + a `.nes` to `/var/volatile/flash2/` on the KEM (same partition
-   as the games — NOT flash, it's nearly full).
-2. Quiet the console first (per KEM_NOTES: kill launch.sh, killall buttons/ledctl, dmesg -n 1).
-3. Run: `./nes_kem.arm mspacman.nes "521,113,59,182,119,523,234,514,115,158,114,513,352,139"`
-4. Read the `fps:` lines it prints each second. ~60 = perfect; 30-ish = playable with a cap;
-   single digits = needs frameskip / optimization. Report the number.
+### Build (Zig 0.17.1, from `infones/host`)
+    zig cc -target arm-linux-musleabi -mcpu=arm926ej_s -O2 -c armv5_sync.c -o armv5_sync.o
+    zig c++ -target arm-linux-musleabi -mcpu=arm926ej_s -std=gnu++14 -O2 -static -s \
+      -fno-sanitize=all -fno-strict-aliasing -fwrapv -fpermissive -w -I ../src \
+      ../src/InfoNES.cpp ../src/InfoNES_Mapper.cpp ../src/InfoNES_pAPU.cpp ../src/K6502.cpp \
+      InfoNES_System_kem.cpp armv5_sync.o -lm -o nes_kem.arm
+
+### Run
+Quiet the console first (see docs/KEM_NOTES.md), then:
+`./nes_kem.arm mspacman.nes "521,113,59,182,119,523,234,514,115,158,114,513,352,139"`
+Prints `fps:` and `screen:` lines. Set `NES_UNCAPPED=1` to measure maximum speed.

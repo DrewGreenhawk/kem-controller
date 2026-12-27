@@ -7,7 +7,7 @@
 #include <math.h>
 typedef struct { int w,h; uint16_t *px; } Canvas;
 static inline uint16_t rgb565(int r,int g,int b){return (uint16_t)(((r&0xF8)<<8)|((g&0xFC)<<3)|(b>>3));}
-static Canvas canvas_new(int w,int h){Canvas c;c.w=w;c.h=h;c.px=malloc((size_t)w*h*2);return c;}
+static Canvas canvas_new(int w,int h){Canvas c;c.w=w;c.h=h;c.px=(uint16_t*)malloc((size_t)w*h*2);return c;}
 static void gfx_clear(Canvas*c,uint16_t col){for(long i=0;i<(long)c->w*c->h;i++)c->px[i]=col;}
 static inline void gfx_px(Canvas*c,int x,int y,uint16_t col){if((unsigned)x<(unsigned)c->w&&(unsigned)y<(unsigned)c->h)c->px[(long)y*c->w+x]=col;}
 static void gfx_fillrect(Canvas*c,int x,int y,int w,int h,uint16_t col){for(int yy=y;yy<y+h;yy++)for(int xx=x;xx<x+w;xx++)gfx_px(c,xx,yy,col);}
@@ -75,7 +75,7 @@ static int fb_open(FB*f,const char*path){
     struct fb_fix_screeninfo fx;
     ioctl(f->fd,FBIOGET_VSCREENINFO,&f->var);ioctl(f->fd,FBIOGET_FIXSCREENINFO,&fx);
     f->xres=f->var.xres;f->yres=f->var.yres;f->line=fx.line_length;f->size=f->line*f->var.yres;
-    f->mem=mmap(0,f->size,PROT_READ|PROT_WRITE,MAP_SHARED,f->fd,0);
+    f->mem=(unsigned char*)mmap(0,f->size,PROT_READ|PROT_WRITE,MAP_SHARED,f->fd,0);
     return f->mem==MAP_FAILED?-1:0;
 }
 /* Panel runs 24bpp RGB (R,G,B), 320 wide x 480 tall, stride=line_length.

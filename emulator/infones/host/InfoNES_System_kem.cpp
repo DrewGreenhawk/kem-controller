@@ -2,7 +2,7 @@
  *   fb0 = NES game (256x240, centered 1x, RGB555->24bpp direct blit)
  *   fb1 = HUD (console + ROM title + controls), drawn once
  *   input = /dev/input/event0, KEYMAP_GAME -> NES pad; Page-2 (516) quits
- *   InfoNES_Wait() is a no-op so we can MEASURE max fps (speed test).
+ *   Capped at 60 fps in InfoNES_LoadFrame(); set NES_UNCAPPED=1 to measure max speed.
  * Build (device): arm-linux-gnueabi-g++ -O2 -march=armv5te -static -fcommon -fpermissive -w \
  *   -I ../src ../src/InfoNES.cpp ../src/InfoNES_Mapper.cpp ../src/InfoNES_pAPU.cpp \
  *   ../src/K6502.cpp InfoNES_System_kem.cpp -lm -o nes_kem.arm
@@ -16,6 +16,8 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <linux/input.h>
+#include <signal.h>
+#include <sys/prctl.h>
 extern "C" {
 #include "gfx.h"            /* FB, fb_open, fb_blit, Canvas, gfx_text, rgb565 */
 }
@@ -37,6 +39,9 @@ DWORD dwKeyPad1, dwKeyPad2, dwKeySystem;
 #define QUIT_CODE 516
 #define LEDCTL "/var/volatile/flash/kem/bin/ledctl"
 
+/* The KEM's 32-bit kernel sends 16-byte events; a 64-bit time_t libc could differ. */
+static_assert(sizeof(struct input_event)==16,"input_event must match the KEM kernel");
+
 static FB fb0, fb1;
 static int has0=0, has1=0;
 static int evfd=-1;
@@ -52,7 +57,7 @@ void *InfoNES_MemoryCopy(void*d,const void*s,int n){return memcpy(d,s,n);}
 void *InfoNES_MemorySet(void*d,int c,int n){return memset(d,c,n);}
 void  InfoNES_DebugPrint(char*m){(void)m;}
 void  InfoNES_MessageBox(char*m,...){(void)m;}
-void  InfoNES_Wait(){}                 /* uncapped: measure max fps */
+void  InfoNES_Wait(){}                 /* the cap is in InfoNES_LoadFrame() */
 void  InfoNES_SoundInit(){}
 int   InfoNES_SoundOpen(int a,int b){(void)a;(void)b;return 0;}
 void  InfoNES_SoundClose(){}
@@ -87,6 +92,36 @@ void InfoNES_PadState(DWORD*p1,DWORD*p2,DWORD*sys){
 }
 
 /* ---- display: NES frame -> fb0 (direct 24bpp), + fps ---- */
+/* The panel only shows new pixels after a pan ioctl (gfx.h's fb_blit does the same). */
+static void fb_show(FB*f){ f->var.yoffset=0; f->var.activate=0; ioctl(f->fd,FBIOPAN_DISPLAY,&f->var); }
+
+/* The pan blocks for ~36 ms, far longer than a NES frame takes to emulate, so a
+ * child process does it: the game keeps 60 fps and the panel shows the newest
+ * pixels as often as it can. The child dies with the emulator. */
+static void start_refresher(){
+  pid_t parent=getpid();
+  if(fork()!=0) return;
+  prctl(PR_SET_PDEATHSIG,SIGKILL);
+  if(getppid()!=parent) _exit(0);
+  int n=0; struct timespec a,b; clock_gettime(CLOCK_MONOTONIC,&a);
+  for(;;){
+    fb_show(&fb0);
+    struct timespec d={0,2000000L}; nanosleep(&d,0);
+    if(++n==200){ clock_gettime(CLOCK_MONOTONIC,&b);
+      fprintf(stderr,"screen: %.1f refreshes/s\n",n/((b.tv_sec-a.tv_sec)+(b.tv_nsec-a.tv_nsec)/1e9)); n=0; a=b; }
+  }
+}
+
+/* Sleep until the next 1/60 s slot. If we fall behind, start again from now. */
+static int g_uncapped=0;
+static void cap_60fps(){
+  static struct timespec next; struct timespec now;
+  clock_gettime(CLOCK_MONOTONIC,&now);
+  long left=(next.tv_sec-now.tv_sec)*1000000000L+(next.tv_nsec-now.tv_nsec);
+  if(next.tv_sec-now.tv_sec>1 || next.tv_sec-now.tv_sec<-1 || left<-50000000L) next=now;
+  else if(left>0){ struct timespec d={0,left}; nanosleep(&d,0); }
+  next.tv_nsec+=16666667L; if(next.tv_nsec>=1000000000L){ next.tv_nsec-=1000000000L; next.tv_sec++; }
+}
 static int g_frames=0; static struct timespec g_t0; static int g_started=0;
 void InfoNES_LoadFrame(){
   if(has0){
@@ -101,6 +136,7 @@ void InfoNES_LoadFrame(){
       }
     }
   }
+  if(!g_uncapped) cap_60fps();
   if(!g_started){ clock_gettime(CLOCK_MONOTONIC,&g_t0); g_started=1; }
   if(++g_frames>=60){
     struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t);
@@ -154,6 +190,9 @@ int main(int argc,char**argv){
   has0=(fb_open(&fb0,"/dev/fb0")==0);
   has1=(fb_open(&fb1,"/dev/fb1")==0);
   evfd=open("/dev/input/event0",O_RDONLY|O_NONBLOCK);
+
+  g_uncapped=getenv("NES_UNCAPPED")!=0;
+  if(has0){ memset(fb0.mem,0,fb0.line*480); start_refresher(); }   /* clear the old menu */
 
   char title[32]; basename_noext(argv[1],title,sizeof title);
   draw_hud(title);
