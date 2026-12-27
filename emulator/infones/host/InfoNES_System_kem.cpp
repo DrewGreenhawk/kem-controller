@@ -35,6 +35,7 @@ DWORD dwKeyPad1, dwKeyPad2, dwKeySystem;
 #define NES_LEFT (1<<6)
 #define NES_RIGHT (1<<7)
 #define QUIT_CODE 516
+#define LEDCTL "/var/volatile/flash/kem/bin/ledctl"
 
 static FB fb0, fb1;
 static int has0=0, has1=0;
@@ -132,6 +133,15 @@ static void basename_noext(const char*path,char*out,int n){
   out[i]=0;
 }
 
+/* light the mapped control buttons green so the user sees what to press */
+static void set_leds_green(const int nesbit[14]){
+  char cmd[256]; int n=snprintf(cmd,sizeof cmd,"%s",LEDCTL);
+  for(int i=0;i<14;i++) if(nesbit[i])
+    n+=snprintf(cmd+n,sizeof cmd-n," %d green",i+1);
+  int rc=system(cmd); (void)rc;
+}
+static void leds_off(){ char c[96]; snprintf(c,sizeof c,"%s off",LEDCTL); int rc=system(c); (void)rc; }
+
 int main(int argc,char**argv){
   if(argc<2){ fprintf(stderr,"usage: %s rom.nes [keymap]\n",argv[0]); return 2; }
   /* keymap -> code->nesbit; default button order 1..14 */
@@ -150,6 +160,8 @@ int main(int argc,char**argv){
 
   InfoNES_Init();
   if(InfoNES_Load(argv[1])<0){ fprintf(stderr,"load failed\n"); return 1; }
-  InfoNES_Cycle();     /* runs until PAD_SYS_QUIT */
+  set_leds_green(nesbit);     /* control buttons glow green */
+  InfoNES_Cycle();            /* runs until PAD_SYS_QUIT */
+  leds_off();
   return 0;
 }
