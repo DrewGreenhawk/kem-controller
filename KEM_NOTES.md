@@ -1,0 +1,183 @@
+# KEM project notes (handoff)
+
+Written 2026-12-26 from the Claude Code session logs, the project files and the saved notes. Covers the work done that day: deploying the color UI, mapping the button LEDs, and lighting the menu, Swarm and Doom. The custom firmware, games and splash already existed, and how they were made is not covered here.
+
+## Current state
+
+The device is a Cisco KEM (key expansion module), hostname `dvf9918`, ARMv5, running custom firmware.
+
+| Where | What the 16 button LEDs do | Status |
+|---|---|---|
+| Main menu | All lit, each jumping randomly between red, green and amber every 0.2-1.2 s | Confirmed after reboot |
+| Swarm ("Sidecar Hero") | All green. A wrong press strobes all 16 red for 0.25 s, then back to green | Confirmed after reboot |
+| Doom | Green = move, red = fire, amber = interact, rest dark | Lights confirmed in a trial, then installed |
+| Doom strafing (buttons 8, 9) | Patched so they really strafe | Tested in an emulator. User said "perfect" after the install, but didn't specifically confirm strafing or a reboot |
+
+Nothing is outstanding.
+
+## Rules the user set
+
+- No mtd or flash/erase commands, and don't touch the LCD pins (GPIOs 70 and 86 are LCD chip selects).
+- Ordinary file copies to the flash partition were approved case by case. **Ask first each time.**
+- What worked well: try changes from RAM (`/var/volatile/tmp`, cleared on reboot), let the user look, then ask before installing.
+
+## Connecting
+
+- Serial console on **COM7, 115200**, shell prompt `admin@dvf9918:~#`. Close PuTTY before using pyserial.
+- The USB serial adapter dropped off Windows twice. If COM7 is missing, replug it.
+- The console sometimes stalls or drops bytes. Send in small chunks and check md5 sums.
+- The KEM has no `base64`, but has `hexdump`, `dd`, `md5sum` and `printf`.
+- `send_kem.py COM7 <file>` sends a file in md5-checked chunks. It always lands at `/tmp/rootfs.sqsh`, whatever the file is.
+
+## Boot sequence
+
+1. `/etc/init.d/whiteharbor.sh` mounts `/dev/mtdblock9` (jffs2, 2 MB) at `/var/volatile/flash`, then runs `/opt/kem/launch.sh`.
+2. The launcher in use is `/var/volatile/flash/kem/launch.sh`. It reads `/opt/kem/kem.conf`, runs the stock `/bin/ipphone` for 5 s, then kills it.
+3. It mounts `/dev/mtdblock10` at `/var/volatile/flash2` and plays the 39-frame splash.
+4. It loops on `buttons` (the menu). Exit code 42 opens Swarm, 43 opens Doom.
+
+Don't add an `fbset` call: the 16bpp reset turned the color display gray.
+
+## What is on the KEM
+
+In `/var/volatile/flash/kem` (280 KB free at last check):
+
+| File | Purpose |
+|---|---|
+| `launch.sh` | Current launcher: twinkle, Swarm lights and Doom lights |
+| `launch.sh.swarm` | Previous: twinkle and Swarm lights |
+| `launch.sh.twinkle` | Before that: twinkle only |
+| `launch.sh.bak` | Original, no lights |
+| `bin/ledctl` | LED tool |
+| `bin/swarm2_led` | Patched Swarm (in use) |
+| `bin/swarm2` | Original Swarm; the `.bak` and `.twinkle` launchers need it |
+| `bin/doom` | Patched in place; there was no room for a second copy |
+| `bin/buttons`, `bin/fbsplash` | Menu and splash player, unmodified |
+
+To roll back, copy an older launcher over `launch.sh` and power-cycle, for example:
+
+```sh
+cp /var/volatile/flash/kem/launch.sh.swarm /var/volatile/flash/kem/launch.sh
+```
+
+## What is on the PC
+
+In `<project folder>`:
+
+| File | Purpose |
+|---|---|
+| `kem_color_deploy_twinkle.tar.gz` | **Deploy this one.** Has everything above. md5 `68d585d3969dd8084a118f37513e9712` |
+| `kem_color_deploy.tar.gz` | Older archive with the original `doom`. Deploying it removes the lighting, and its "all LEDs on" loop gets the inverted pins wrong. md5 `4a75acba4a846884979dc56d2c9c61aa` |
+| `kem_led/` | LED driver (`kem_led.c/.h`), `ledctl` source and ARM binary, tests, Makefile |
+| `send_kem.py` | Serial file sender |
+
+There is no source on this PC for `buttons`, `swarm2` or `doom`, only binaries. The folder isn't under version control.
+
+## LED wiring
+
+Each LED is red + green; both on = amber. On/off only, no fading was used. All 16 were confirmed by eye.
+
+**Buttons 1-8: one GPIO per color** (`/sys/class/gpio/gpioN/value`, 1 = lit unless marked inverted)
+
+| Button | Red | Green |
+|---|---|---|
+| 1 | 112 | 120 |
+| 2 | 111 | 121 |
+| 3 | 4 | 5 |
+| 4 | 113 | 33 (inverted) |
+| 5 | 6 (inverted) | 35 (inverted) |
+| 6 | 46 | 63 |
+| 7 | 108 | 109 |
+| 8 | 72 | 137 |
+
+Inverted means 0 = lit, 1 = dark.
+
+**Buttons 9-14 and the page buttons: 16-bit shift register** (data 133, clock 129, latch 139)
+
+| Button | Red bit | Green bit |
+|---|---|---|
+| 9 | 0 | 1 |
+| 10 | 2 | 3 |
+| 11 | 4 | 5 |
+| 12 | 6 | 7 |
+| 13 | 8 | 9 |
+| 14 | 10 | 11 |
+| Page 2 | 12 | 13 |
+| Page 1 | 14 | 15 |
+
+- To update: send bits 15 down to 0, pulsing the clock (1, 0) after each, then pulse the latch (1, 0).
+- Every update sets all 16 bits, and the register can't be read back. It holds its last value.
+- **Keep GPIOs 2 and 130 at 1.** 130 is probably the register's reset; the purpose of 2 is unknown.
+- GPIOs 1 and 3 aren't in the stock LED table. Purpose unknown.
+- The map came from the LED table in the stock `/bin/ipphone`.
+
+## Button key codes
+
+Input event codes, buttons 1 to 14 in order. Swarm lane 0 = button 1.
+
+```
+521,113,59,182,119,523,234,514,115,158,114,513,352,139
+```
+
+This is `KEYMAP_GAME` in `launch.sh`.
+
+## ledctl
+
+```sh
+ledctl 4 amber 9 red page1 green   # set these, all others off
+ledctl off
+ledctl walk                        # each button red, green, amber
+ledctl twinkle                     # until killed, then all off
+swarm2_led N KEYMAP | ledctl swarm # green, strobes red on a mispress
+```
+
+- Only one program should drive the LEDs at a time. Starting `ledctl` turns every LED off first.
+- Timing is set in `ledctl.c`: `STROBE_MS`, `STROBE_STEP_MS`, `TICK_MS` and `hold_ticks()`.
+- It was built with Zig from pip (`ziglang`), run from inside `kem_led`. The Makefile's `arm-linux-gnueabi-gcc` build is untested.
+
+```sh
+zig cc -target arm-linux-musleabi -mcpu=arm926ej_s -Os -std=gnu99 -Wall -Wextra -static -s -o ledctl ledctl.c kem_led.c
+```
+
+- `make test` runs the tests on the PC against a simulated KEM (run in WSL Ubuntu).
+
+## Binary patches
+
+**Swarm:** `swarm2_led` is `swarm2` with 33 bytes changed. On each wrong press (a key with no note in its hit zone) it writes one raw byte, the lane number 0-13, to stdout. Missed notes aren't reported. Scoring and lives matched the original in emulation.
+
+- It fits only this exact build: `swarm2` md5 `ab037e63e76978ca6ab7fbf56f10f617`, patched `d547c6cd2f8eb36599dd6348a3ea8cca`.
+- If Swarm is rebuilt from source, add this where a wrong press costs a life:
+
+```c
+unsigned char b = lane;   /* 0-13 */
+write(1, &b, 1);
+```
+
+**Doom:** two bytes changed, because buttons 8 and 9 sent `.` and `,`, which aren't this build's strafe keys.
+
+| File offset | Button | Old | New |
+|---|---|---|---|
+| `0x5d44` | 8 | `0x2e` | `0xa1` (strafe right) |
+| `0x5d4c` | 9 | `0x2c` | `0xa0` (strafe left) |
+
+Original md5 `111c04b0c74ee5b17b9ff7bea1b6d1e1`, patched `bd6e278181f05e63d11f6f08dfc00996`.
+
+## Doom controls
+
+| Color | Buttons |
+|---|---|
+| Green | 14 forward, 13 back, 7 turn left, 6 turn right, 9 strafe left, 8 strafe right |
+| Red | 5 fire |
+| Amber | 12 use/open, 4 change weapon, 1 menu, 11 yes |
+| Dark | 2, 3, 10 (unused) and both page buttons (one quits Doom instantly) |
+
+## Full deploy procedure
+
+Only needed to reinstall everything. This was done once with an earlier build of the color archive. **The twinkle archive's `deploy.sh` has never been run on the KEM**; its contents were installed file by file.
+
+**Warning:** `deploy.sh` runs `flash_eraseall /dev/mtd10` if the splash partition won't mount. Check with `mount` that `/var/volatile/flash2` is already mounted, which skips that step, and get the user's OK first.
+
+1. Over serial, run `ps`. Freeze the extra `-sh` with `kill -STOP <pid>` (not the shell you're using), kill `launch.sh`, then `killall buttons`, `killall ledctl` and `dmesg -n 1`.
+2. Disconnect and run `python send_kem.py COM7 kem_color_deploy_twinkle.tar.gz`. Wait for SUCCESS (about 5 minutes).
+3. Reconnect and run `cd /tmp`, `tar xzf /tmp/rootfs.sqsh`, `sh colordeploy/deploy.sh`.
+4. Wait for `=== INSTALLED`, then power-cycle. Don't pull power before that.
