@@ -4,7 +4,7 @@ Written 2026-12-26 from the Claude Code session logs, the project files and the 
 
 ## Update 2026-12-27: four-game menu
 
-Installed on the KEM. The user confirmed the menu, games and splash sweep after a reboot. The Lights Out win flash and the Simon early-press fix were confirmed from RAM, then installed.
+Installed on the KEM. The user confirmed the menu, games and splash sweep after a reboot. The Simon early-press fix was also confirmed after a reboot; the Lights Out win flash was confirmed from RAM, then installed.
 
 - New menu (`src/buttons.c`, installed as `menu`): one color row per side button. Page 1 and Page 2 do nothing on the menu.
 

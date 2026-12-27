@@ -16,6 +16,7 @@ Shared source of truth between two agents:
 - `kem_led/`  button LED library, `ledctl` (source + ARM binary), tests
 - `deploy/`   launcher, deploy script, serial sender, splash LED-sweep snippet
 - `splash/`   the 39 splash frames
+- `backup/`   older launchers, `/opt/kem` config, Doom data, original project, patch script (see its README)
 - `docs/`     `KEM_NOTES.md` (device internals, LED/GPIO map, rules), `GAMES.md`
 - `kem_color_deploy_twinkle.tar.gz`  older packaged build with the two-game menu, kept for rollback
 

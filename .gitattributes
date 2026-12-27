@@ -4,3 +4,4 @@
 *.gz binary
 kem_led/ledctl binary
 *.rle binary
+*.wad binary
