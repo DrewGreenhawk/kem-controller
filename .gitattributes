@@ -1,0 +1,5 @@
+# Keep LF everywhere: CRLF breaks shell scripts on the device
+* text=auto eol=lf
+*.arm binary
+*.gz binary
+kem_led/ledctl binary

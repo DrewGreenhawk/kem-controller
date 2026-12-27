@@ -13,8 +13,10 @@ Shared source of truth between two agents:
 - `src/`      C source + shared headers (`gfx.h`, `*_core.h`) + host/logic tests
 - `src/gen/`  splash frame generators (Python)
 - `bin/`      cross-compiled ARM binaries (`arm-linux-gnueabi`, static)
+- `kem_led/`  button LED library, `ledctl` (source + ARM binary), tests
 - `deploy/`   launcher, deploy script, serial sender, splash LED-sweep snippet
 - `docs/`     `KEM_NOTES.md` (device internals, LED/GPIO map, rules), `GAMES.md`
+- `kem_color_deploy_twinkle.tar.gz`  complete bundle to send to the device (also holds `doom` and the splash frames)
 
 ## Build
 `arm-linux-gnueabi-gcc -O2 -march=armv5te -static -fcommon <src> -lm -o <out>.arm`

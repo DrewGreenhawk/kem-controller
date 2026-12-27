@@ -13,12 +13,6 @@ WAD=/opt/kem/doom1.wad
 sleep 5
 killall ipphone 2>/dev/null
 sleep 1
-# button LEDs: all on (bi-color red+green pins) so every key is lit while powered
-for n in 1 3 4 5 46 63 72 108 109 111 112 113 120 121 129 133 137 139; do
-    [ -d /sys/class/gpio/gpio$n ] || echo $n > /sys/class/gpio/export 2>/dev/null
-    echo out > /sys/class/gpio/gpio$n/direction 2>/dev/null
-    echo 1   > /sys/class/gpio/gpio$n/value     2>/dev/null
-done
 # NOTE: deliberately NO fbset -- the 16bpp reset is what flattened color to gray
 # mount the big config-fs2 partition (mtd10) that holds the splash frames
 if ! mount | grep -q /var/volatile/flash2; then
@@ -28,8 +22,17 @@ fi
 # full splash: bat phases in -> Jailbreak writes -> SUCCESS -> explosion
 [ -d /var/volatile/flash2/kem/splash ] && "$B/fbsplash" /var/volatile/flash2/kem/splash 39 8
 while true; do
+    # twinkle the button LEDs while the menu is up; they go dark when it exits
+    "$B/ledctl" twinkle >/dev/null 2>&1 &
+    LEDPID=$!
     "$B/buttons" 16 "$KEYMAP_ALL" "$SWARM_KEY" "$DOOM_KEY"
     rc=$?
-    [ $rc -eq 42 ] && "$B/swarm2" "$NCOLS" "$KEYMAP_GAME"
-    [ $rc -eq 43 ] && ( cd /var/volatile 2>/dev/null; HOME=/var/volatile "$B/doom" -iwad "$WAD" )
+    kill $LEDPID 2>/dev/null; wait $LEDPID 2>/dev/null
+    # swarm2_led = swarm2 patched to report each mispress; ledctl lights the buttons
+    [ $rc -eq 42 ] && "$B/swarm2_led" "$NCOLS" "$KEYMAP_GAME" | "$B/ledctl" swarm "$KEYMAP_GAME"
+    # Doom: green = move, red = fire, amber = use (12), weapon (4), menu (1), yes (11)
+    [ $rc -eq 43 ] && {
+        "$B/ledctl" 14 green 13 green 7 green 6 green 9 green 8 green 5 red 12 amber 4 amber 1 amber 11 amber
+        ( cd /var/volatile 2>/dev/null; HOME=/var/volatile "$B/doom" -iwad "$WAD" )
+    }
 done

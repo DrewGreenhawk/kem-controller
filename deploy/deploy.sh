@@ -1,7 +1,9 @@
 #!/bin/sh
 cd "$(dirname "$0")" || exit 1
 mkdir -p /var/volatile/flash/kem/bin
-cp fbsplash buttons swarm2 doom /var/volatile/flash/kem/bin/ || { echo "BIN copy FAILED"; exit 1; }
+cp fbsplash buttons swarm2 swarm2_led doom /var/volatile/flash/kem/bin/ || { echo "BIN copy FAILED"; exit 1; }
+# ledctl may be running (menu twinkle), so swap it in instead of overwriting it
+cp ledctl /var/volatile/flash/kem/bin/ledctl.new && mv /var/volatile/flash/kem/bin/ledctl.new /var/volatile/flash/kem/bin/ledctl || { echo "LEDCTL copy FAILED"; exit 1; }
 chmod +x /var/volatile/flash/kem/bin/*
 # remove dead weight: the OLD falling-dot game, replaced by swarm2 and no longer launched
 rm -f /var/volatile/flash/kem/bin/swarm && echo "removed old swarm binary (freed space)"
