@@ -22,7 +22,14 @@ This repo is public. These contain Cisco's firmware, and a full dump also holds 
 
 | File | Why it matters | MD5 |
 |---|---|---|
-| `dump1.bin` | Full 16 MB dump of the original flash. The only complete way back from a brick | unknown |
+| `dump1.bin` | Full 16 MB dump of the original flash. The only complete way back from a brick | `946cf811f9057437a75ea7c196639cde` |
 | `new_rootfs3.sqsh` | System image installed on the KEM. Every file compared matched: `/opt/kem/*`, `/bin/ipphone`, `whiteharbor.sh` | `74c063ea7f2d38b243a8f01cd2b46a57` |
+
+`dump1.bin` was read twice with identical results. Its kernel passes its checksums and its system image
+unpacks cleanly. A restore has not been tested.
+
+**Byte order:** the dump is byte-swapped in 4-byte words compared with what Linux on the KEM sees. Restore it
+only with the chip wired to a Raspberry Pi and `flashrom`, as in `original-project/RUNBOOK.md`. Don't write it
+from the KEM with `mtdwrite`.
 
 Building with Zig: the menu, Lights Out and Simon used version 0.17.1 (`pip install ziglang==0.17.1`).
