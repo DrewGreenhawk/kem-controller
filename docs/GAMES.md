@@ -1,13 +1,15 @@
 # KEM new games + splash sweep — drop-in for the twinkle build
 
-Built and logic-tested in the cloud (no hardware access here). Deploy to the current
-twinkle build, test on-device, then wire the menu keys. LEDs use the existing `ledctl`.
+Built and logic-tested in the cloud, then installed and confirmed on the KEM on 2026-12-27.
+LEDs use the existing `ledctl`.
 
 ## Lights Out  (lightsout.arm)
 - 2 cols x 7 rows = the 14 side buttons. Press flips self + up/down/across. Start
   scrambled, win = all green. Scramble = 14 random presses from solved -> always solvable.
 - Run: `lightsout.arm 14 "521,113,59,182,119,523,234,514,115,158,114,513,352,139"`
 - Page-2 (516) quit, Page-1 (517) new puzzle. Needs fb0/fb1 + event0.
+- On a win all 16 buttons flash green for 3 s, then the 14 side buttons stay green.
+- Test build one press from solved: add `-DSCRAMBLE=1`.
 - Tested: `lotest.c` 8/8 (toggle, 20000 scrambles all solvable, win, difficulty).
 
 ## Simon  (simon.arm)
@@ -15,6 +17,7 @@ twinkle build, test on-device, then wire the menu keys. LEDs use the existing `l
   round count = score. Pads = the 14 side buttons.
 - Run: `simon.arm 14 "521,113,59,182,119,523,234,514,115,158,114,513,352,139"`
 - Page-2 (516) quit; after game over, any button starts a new game.
+- Known quirk: presses made during WATCH are queued and count as answers.
 - Tested: `simontest.c` 5/5 (replay advances, wrong press ends, growth, range).
 
 ## LEDs
@@ -22,15 +25,11 @@ Both spawn `/var/volatile/flash/kem/bin/ledctl <btn> <color> ...` (ledctl resets
 so a brief blink per update — fine, or add a no-reset path to ledctl later).
 
 ## Menu integration
-`buttons` returns 42 (Swarm, key1) / 43 (Doom, key2). Add keys returning 44/45 and in launch.sh:
-`[ $rc -eq 44 ] && "$B/lightsout" 14 "$KEYMAP_GAME"`
-`[ $rc -eq 45 ] && "$B/simon"     14 "$KEYMAP_GAME"`
-(For a quick test, run either .arm directly over serial.)
+The menu (`src/buttons.c`, on the KEM as `/var/volatile/flash2/kem/bin/menu`) exits with a code
+that `deploy/launch.sh` maps to a game: 42 Sidecar Hero, 43 Doom, 44 Lights Out, 45 Simon.
+To add a game in rows 5-7: give it a code in `action()`, add a `row()` in `render()`, and add a
+line to `launch.sh`. Put the binary on flash2; the other partition is nearly full.
 
 ## Splash red sweep
-`splash_sweep.snippet.sh` — add before the fbsplash line in launch.sh (background job),
-tune the per-step sleep so 7 steps ~= splash length, then twinkle as now.
-
-## NOT hardware-tested here
-Logic + on-screen layout verified in the cloud. Real LEDs, buttons, timing, and the
-launcher wiring need an on-device pass (Claude Code).
+Built into `deploy/launch.sh`: 7 steps of 0.6 s, matched to the 4.27 s splash. Change `SWEEP_STEP`
+(microseconds) if the splash changes. `splash_sweep.snippet.sh` is the standalone version.

@@ -1,69 +1,80 @@
-/* buttons - home screen (Sidecar Hero rig). Two 320x480 panels.
- *   Bottom physical buttons "1"/"2" (last two codes in KEYMAP_ALL, idx 14/15)
- *   launch the games: 1 -> Sidecar Hero (rc 42), 2 -> Doom (rc 43).
- *   The 14 side buttons (idx 0..13; 0..6 on fb0, 7..13 on fb1) light their
- *   indicator when pressed, confirming they work.
+/* buttons - home screen. Two 320x480 panels showing the same menu, one row per
+ * side button. Buttons 1-7 are beside the first screen, 8-14 beside the second.
+ *   Row 1 (button 1 or 8)  -> Lights Out   (rc 44)
+ *   Row 2 (button 2 or 9)  -> Simon        (rc 45)
+ *   Row 3 (button 3 or 10) -> Sidecar Hero (rc 42)
+ *   Row 4 (button 4 or 11) -> Doom         (rc 43)
+ *   Rows 5-7 are free and just light up when pressed. Page 1/2 do nothing here.
+ * argv[2] = KEYMAP_ALL: input codes for buttons 1-14, then page 1, page 2.
+ * Build: zig cc -target arm-linux-musleabi -mcpu=arm926ej_s -Os -std=gnu99 -static -s
+ *        -o bin/menu.arm src/buttons.c -lm
+ * Preview on a PC: gcc -DHOST_BUILD, writes menu.raw (320x480 RGB565).
  */
 #include "gfx.h"
 #include <time.h>
-#include <fcntl.h>
-#include <unistd.h>
-#include <linux/input.h>
 #define PW 320
 #define PH 480
 #define KMAX 1024
+#define ROWS 7
+
+/* Exit code for a button index (0-13 side, 14 page 1, 15 page 2), 0 = none. */
+static int action(int idx){
+    static const int rc[ROWS]={44,45,42,43,0,0,0};
+    return idx>=0&&idx<14?rc[idx%ROWS]:0;
+}
+static void row(Canvas*c,int r,uint16_t fill,uint16_t edge,const char*name){
+    int y=6+r*68,h=62;                /* same row spacing as the games */
+    gfx_fillrect(c,8,y,PW-16,h,fill);
+    gfx_hline(c,8,PW-8,y,edge);gfx_hline(c,8,PW-8,y+h,edge);
+    gfx_vline(c,8,y,y+h,edge);gfx_vline(c,PW-8,y,y+h,edge);
+    gfx_text(c,22,y+(h-21)/2,name,3,rgb565(240,240,250));
+}
+static void render(Canvas*c,int s,const int*held){
+    gfx_clear(c,rgb565(8,8,12));
+    row(c,0,rgb565(100,70,10),rgb565(245,185,60),"LIGHTS OUT");
+    row(c,1,rgb565(75,25,100),rgb565(190,110,240),"SIMON");
+    row(c,2,rgb565(18,42,100),rgb565(90,140,250),"SIDECAR HERO");
+    row(c,3,rgb565(20,80,36),rgb565(80,210,110),"DOOM");
+    for(int r=4;r<ROWS;r++)
+        row(c,r,held[s*ROWS+r]>0?rgb565(235,60,60):rgb565(18,18,25),rgb565(45,45,60),"");
+}
+#ifdef HOST_BUILD
+int main(void){
+    int held[16]={0};held[5]=1;
+    Canvas c=canvas_new(PW,PH);render(&c,0,held);gfx_save_raw(&c,"menu.raw");
+    static const int want[16]={44,45,42,43,0,0,0,44,45,42,43,0,0,0,0,0};
+    for(int i=0;i<16;i++)if(action(i)!=want[i]){printf("action(%d) FAIL\n",i);return 1;}
+    printf("actions ok\n");return 0;
+}
+#else
+#include <fcntl.h>
+#include <unistd.h>
+#include <linux/input.h>
+/* The KEM's 32-bit kernel sends 16-byte events; a 64-bit time_t libc could differ. */
+_Static_assert(sizeof(struct input_event)==16,"input_event must match the KEM kernel");
 static int keymap[KMAX];
 int main(int argc,char**argv){
-    const char*mapcsv=argc>2?argv[2]:0;
     for(int i=0;i<KMAX;i++)keymap[i]=-1;
-    if(mapcsv){int idx=0;const char*p=mapcsv;while(*p&&idx<16){int kc=atoi(p);
+    if(argc>2){int idx=0;const char*p=argv[2];while(*p&&idx<16){int kc=atoi(p);
         if(kc>=0&&kc<KMAX)keymap[kc]=idx;idx++;while(*p&&*p!=',')p++;if(*p==',')p++;}}
     int evfd=open("/dev/input/event0",O_RDONLY|O_NONBLOCK);
     FB fb0,fb1; int h0=(fb_open(&fb0,"/dev/fb0")==0),h1=(fb_open(&fb1,"/dev/fb1")==0);
-    Canvas ca=canvas_new(PW,PH),cb=canvas_new(PW,PH);
-    int held[16]; for(int i=0;i<16;i++)held[i]=0;
-    uint16_t BG=rgb565(8,8,12),SW=rgb565(45,95,215),DM=rgb565(45,170,70),
-             WHITE=rgb565(240,240,250),DIM=rgb565(28,28,38),EDGE=rgb565(70,70,92),
-             LIT=rgb565(235,60,60),SWD=rgb565(18,42,100),DMD=rgb565(20,80,36),
-             LBL=rgb565(120,120,145);
+    /* static, not malloc: Zig's ARMv5 malloc doesn't link (needs atomics) */
+    static uint16_t pa[PW*PH],pb[PW*PH];
+    Canvas ca={PW,PH,pa},cb={PW,PH,pb};
+    int held[16]={0};
     for(;;){
         struct input_event ev;
         while(evfd>=0&&read(evfd,&ev,sizeof ev)==(int)sizeof ev){
-            if(ev.type!=EV_KEY||ev.code>=KMAX)continue;
+            if(ev.type!=EV_KEY||ev.code>=KMAX||ev.value!=1)continue;
             int idx=keymap[ev.code]; if(idx<0)continue;
-            if(ev.value==1){
-                if(idx==14){free(0);return 42;}   /* button "1" -> Sidecar Hero */
-                if(idx==15){return 43;}            /* button "2" -> Doom         */
-                if(idx<14)held[idx]=8;
-            }
+            int rc=action(idx); if(rc)return rc;
+            held[idx]=8;
         }
         for(int i=0;i<16;i++)if(held[i]>0)held[i]--;
-        for(int s=0;s<2;s++){
-            Canvas*c=s?&cb:&ca; gfx_clear(c,BG);
-            /* Sidecar Hero tile */
-            gfx_fillrect(c,18,38,PW-36,118,SWD);
-            gfx_hline(c,18,PW-18,38,SW);gfx_hline(c,18,PW-18,156,SW);
-            gfx_vline(c,18,38,156,SW);gfx_vline(c,PW-18,38,156,SW);
-            gfx_text(c,40,74,"SIDECAR",3,WHITE);
-            gfx_text(c,40,108,"HERO",3,WHITE);
-            gfx_fillcircle(c,PW-50,97,22,SW);gfx_number(c,PW-57,84,1,4,WHITE);
-            /* Doom tile */
-            gfx_fillrect(c,18,180,PW-36,110,DMD);
-            gfx_hline(c,18,PW-18,180,DM);gfx_hline(c,18,PW-18,290,DM);
-            gfx_vline(c,18,180,290,DM);gfx_vline(c,PW-18,180,290,DM);
-            gfx_text(c,40,214,"DOOM",4,WHITE);
-            gfx_fillcircle(c,PW-50,235,22,DM);gfx_number(c,PW-57,222,2,4,WHITE);
-            /* 7 side-button indicators */
-            gfx_text(c,18,312,"BUTTONS",2,LBL);
-            int bw=(PW-36-6*6)/7, by=340, bh=120;
-            for(int r=0;r<7;r++){int gi=s*7+r;int x=18+r*(bw+6);int lit=held[gi]>0;
-                gfx_fillrect(c,x,by,bw,bh,lit?LIT:DIM);
-                gfx_hline(c,x,x+bw,by,EDGE);gfx_hline(c,x,x+bw,by+bh,EDGE);
-                gfx_vline(c,x,by,by+bh,EDGE);gfx_vline(c,x+bw,by,by+bh,EDGE);
-                gfx_number(c,x+bw/2-6,by+bh/2-7,r+1,2,lit?WHITE:EDGE);}
-        }
+        render(&ca,0,held);render(&cb,1,held);
         if(h0)fb_blit(&fb0,&ca);if(h1)fb_blit(&fb1,&cb);
-        {struct timespec ts={0,33000000L};nanosleep(&ts,0);}
+        struct timespec ts={0,33000000L};nanosleep(&ts,0);
     }
-    return 0;
 }
+#endif

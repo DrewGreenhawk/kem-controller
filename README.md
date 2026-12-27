@@ -16,11 +16,14 @@ Shared source of truth between two agents:
 - `kem_led/`  button LED library, `ledctl` (source + ARM binary), tests
 - `deploy/`   launcher, deploy script, serial sender, splash LED-sweep snippet
 - `docs/`     `KEM_NOTES.md` (device internals, LED/GPIO map, rules), `GAMES.md`
-- `kem_color_deploy_twinkle.tar.gz`  complete bundle to send to the device (also holds `doom` and the splash frames)
+- `kem_color_deploy_twinkle.tar.gz`  previous full bundle, two-game menu (the only copy here of `doom` and the splash frames)
 
 ## Build
 `arm-linux-gnueabi-gcc -O2 -march=armv5te -static -fcommon <src> -lm -o <out>.arm`
 Host logic tests: `gcc -O2 -fcommon -DHOST_BUILD ...`
 
+Menu and Lights Out (Zig): `zig cc -target arm-linux-musleabi -mcpu=arm926ej_s -Os -std=gnu99 -static -s -o <out>.arm <src> -lm`
+
 ## Games
+Four-game menu in `src/buttons.c` (`bin/menu.arm`; `bin/buttons.arm` is the original two-game menu).
 Lights Out and Simon — see `docs/GAMES.md`. Sidecar Hero (rhythm) in `src/swarm2.c`.
