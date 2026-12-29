@@ -52,6 +52,23 @@ int main(void){
     printf("     avg red: easy(4 moves)=%.1f  hard(40 moves)=%.1f\n",easy/400.0,hard/400.0);
     ok("harder scramble leaves more cells red", hard>easy);
 
+    printf("\n6) Hard mode (3 colors: red->amber->green) is always solvable:\n");
+    int hsolv=1; srand(999);
+    for(int t=0;t<20000;t++){
+        int moves=1+rand()%25; int seq[64]; int k=moves; if(k>64)k=64;
+        lo_reset(&b,3);
+        for(int m=0;m<k;m++){ seq[m]=rand()%LO_N; lo_press(&b,seq[m]); }
+        if(lo_won(&b)) continue;
+        /* each press cycles +1 of 3, so applying the scramble 2 more times = identity -> solved */
+        for(int rep=0;rep<2;rep++) for(int m=0;m<k;m++) lo_press(&b,seq[m]);
+        if(!lo_won(&b)) hsolv=0;
+    }
+    ok("20000 hard-mode scrambles all solvable", hsolv);
+    lo_reset(&b,3); ok("hard: all green = won", lo_won(&b));
+    lo_press(&b,3); ok("hard: one press leaves it unsolved", !lo_won(&b));
+    { lo_reset(&b,3); int v0=b.st[3]; lo_press(&b,3); lo_press(&b,3); lo_press(&b,3);
+      ok("hard: pressing one cell 3x returns it (red->amber->green->red)", b.st[3]==v0); }
+
     printf("\n==== %d passed, %d failed ====\n",pass,fail);
     return fail?1:0;
 }
