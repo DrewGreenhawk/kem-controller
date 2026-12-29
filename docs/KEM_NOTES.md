@@ -2,6 +2,18 @@
 
 Written 2026-12-26 from the Claude Code session logs, the project files and the saved notes. Covers the work done that day: deploying the color UI, mapping the button LEDs, and lighting the menu, Swarm and Doom. The custom firmware, games and splash already existed, and how they were made is not covered here.
 
+## Update 2026-12-29: Lights Out hard mode
+
+Installed on the KEM. The user confirmed easy and hard from RAM, then confirmed it works after a power cycle.
+
+- Page 1 now switches between easy and hard and deals a new puzzle. Page 2 still quits. See `GAMES.md` for the rules.
+- Installed: `bin/lightsout.arm`, md5 `06b5ea955e8ff3c200d3ba00e38995bd`. It is 472 KB (was 33 KB) because it was built with GNU `arm-linux-gnueabi-gcc` instead of Zig. `flash2` has 2.8 MB free.
+- The easy-only version (md5 `a18c68ab97db2965dd9f7a81377c3c4b`) is kept on the KEM as `lightsout.arm.easy`. To go back:
+
+```sh
+cp /var/volatile/flash2/kem/bin/lightsout.arm.easy /var/volatile/flash2/kem/bin/lightsout.arm
+```
+
 ## Update 2026-12-27: NES games, six-game menu
 
 - Menu rows 5 and 6 open NES games through the emulator in `emulator/` (see its README). Row 7 is free.
@@ -82,6 +94,7 @@ In `/var/volatile/flash2/kem/bin` (mtd10; put new games here):
 |---|---|
 | `menu` | Six-game menu (`bin/menu.arm`) |
 | `lightsout.arm`, `simon.arm` | Games |
+| `lightsout.arm.easy` | Previous Lights Out without hard mode, for rollback |
 
 In `/var/volatile/flash/kem` (mtd9, 272 KB free at last check):
 

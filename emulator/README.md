@@ -1,7 +1,7 @@
 # NES emulator for the KEM (InfoNES)
 
 Goal: run NES ROMs on the KEM, game on one screen + a HUD (console logo, title,
-controls, score) on the other. Core is **InfoNES** (vendored in `infones/`, GPL — see LICENSE).
+controls, score) on the other. Core is **InfoNES** (vendored in `infones/`, Apache 2.0 — see `infones/LICENSE`).
 
 ## Status (2026-12-27, cloud)
 - **Works.** Ms. Pac-Man (mapper 0 / NROM) boots and renders cleanly, verified

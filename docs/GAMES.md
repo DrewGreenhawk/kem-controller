@@ -7,10 +7,14 @@ LEDs use the existing `ledctl`.
 - 2 cols x 7 rows = the 14 side buttons. Press flips self + up/down/across. Start
   scrambled, win = all green. Scramble = 14 random presses from solved -> always solvable.
 - Run: `lightsout.arm 14 "521,113,59,182,119,523,234,514,115,158,114,513,352,139"`
-- Page-2 (516) quit, Page-1 (517) new puzzle. Needs fb0/fb1 + event0.
+- Two modes; it always starts in easy. The mode shows at the bottom edge of both screens.
+  - **Easy:** red/green, scrambled with 14 random presses.
+  - **Hard:** each press steps those buttons red -> amber -> green -> red, scrambled with 22
+    random presses. Some buttons need pressing twice. All green still wins.
+- Page-2 (516) quit, Page-1 (517) switch easy/hard and deal a new puzzle. Needs fb0/fb1 + event0.
 - On a win all 16 buttons flash green for 3 s, then the 14 side buttons stay green.
-- Test build one press from solved: add `-DSCRAMBLE=1`.
-- Tested: `lotest.c` 8/8 (toggle, 20000 scrambles all solvable, win, difficulty).
+- Test build one press from solved (easy mode only): add `-DSCRAMBLE=1`.
+- Tested: `lotest.c` 12/12 (toggle, 20000 scrambles per mode all solvable, win, difficulty, 3-color cycle).
 
 ## Simon  (simon.arm)
 - Watch a growing green sequence on the buttons, repeat it. Wrong press = game over,
