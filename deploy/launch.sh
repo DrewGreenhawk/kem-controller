@@ -65,8 +65,8 @@ while true; do
     [ $rc -eq 48 ] && "$N/nes_kem.arm" "$N/tetris.nes" "$KEYMAP_GAME"
     [ $rc -eq 49 ] && "$N/nes_kem.arm" "$N/mariobros.nes" "$KEYMAP_GAME"
     [ $rc -eq 50 ] && "$G/frogger.arm" 14 "$KEYMAP_GAME"
-    # screensavers: any button exits
-    [ $rc -eq 51 ] && "$G/hourglass.arm"
+    # hourglass: buttons 1-7 set the level, any other exits; screensavers: any exits
+    [ $rc -eq 51 ] && "$G/hourglass.arm" "$KEYMAP_GAME"
     [ $rc -eq 52 ] && "$G/matrix.arm"
     [ $rc -eq 53 ] && "$G/lavalamp.arm"
     [ $rc -eq 54 ] && "$G/batcolony.arm"

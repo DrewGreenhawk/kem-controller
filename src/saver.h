@@ -25,6 +25,8 @@ static void led_apply(const unsigned char*st){
     for(int i=0;i<14;i++) c[i]=map[st[i]&3];
     kem_led_set_many(c);
 }
+/* Optional: return 1 if the saver used this key press; any other press exits. */
+static int (*saver_key)(int code)=0;
 static int saver_run(void(*update)(float),void(*render)(Canvas*,int),void(*leds)(unsigned char*)){
     int evfd=open("/dev/input/event0",O_RDONLY|O_NONBLOCK);
     FB fb0,fb1; int h0=(fb_open(&fb0,"/dev/fb0")==0),h1=(fb_open(&fb1,"/dev/fb1")==0);
@@ -35,7 +37,7 @@ static int saver_run(void(*update)(float),void(*render)(Canvas*,int),void(*leds)
     for(;;){
         struct input_event ev;
         while(evfd>=0&&read(evfd,&ev,sizeof ev)==(int)sizeof ev)
-            if(ev.type==EV_KEY&&ev.value==1){ led_off(); return 0; }
+            if(ev.type==EV_KEY&&ev.value==1&&!(saver_key&&saver_key(ev.code))){ led_off(); return 0; }
         long now=saver_now_ms(); float dt=(now-prev)/1000.0f; if(dt>0.1f)dt=0.1f; prev=now;
         update(dt); render(&ca,0); render(&cb,1);
         if(h0)fb_blit(&fb0,&ca); if(h1)fb_blit(&fb1,&cb);
