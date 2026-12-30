@@ -25,8 +25,10 @@ Shared source of truth between two agents:
 `arm-linux-gnueabi-gcc -O2 -march=armv5te -static -fcommon <src> -lm -o <out>.arm`
 Host logic tests: `gcc -O2 -fcommon -DHOST_BUILD ...`
 
-Menu, Lights Out and Simon (Zig): `zig cc -target arm-linux-musleabi -mcpu=arm926ej_s -Os -std=gnu99 -static -s -o <out>.arm <src> -lm`
+Menu, Lights Out and Simon (Zig; the hourglass and screensavers also need `kem_led/kem_led.c`, see `docs/GAMES.md`): `zig cc -target arm-linux-musleabi -mcpu=arm926ej_s -Os -std=gnu99 -static -s -o <out>.arm <src> -lm`
 
 ## Games
-Six-game menu in `src/buttons.c` (`bin/menu.arm`; `bin/buttons.arm` is the original two-game menu).
-Lights Out and Simon — see `docs/GAMES.md`. Sidecar Hero (rhythm) in `src/swarm2.c`.
+14-button menu in `src/buttons.c` (`bin/menu.arm`; `bin/buttons.arm` is the original two-game menu):
+nine games, an hourglass timer and a page of three screensavers.
+Lights Out, Simon, Frogger, the hourglass and the screensavers — see `docs/GAMES.md`. Sidecar Hero
+(rhythm) in `src/swarm2.c`. NES games run through `emulator/`.
