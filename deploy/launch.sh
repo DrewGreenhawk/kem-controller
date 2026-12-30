@@ -62,4 +62,6 @@ while true; do
     [ $rc -eq 45 ] && "$G/simon.arm" 14 "$KEYMAP_GAME"
     [ $rc -eq 46 ] && "$N/nes_kem.arm" "$N/mspacman.nes" "$KEYMAP_GAME"
     [ $rc -eq 47 ] && "$N/nes_kem.arm" "$N/supermario.nes" "$KEYMAP_GAME"
+    [ $rc -eq 48 ] && "$N/nes_kem.arm" "$N/tetris.nes" "$KEYMAP_GAME"
+    [ $rc -eq 49 ] && "$N/nes_kem.arm" "$N/mariobros.nes" "$KEYMAP_GAME"
 done
