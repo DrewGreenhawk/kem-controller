@@ -4,7 +4,8 @@
  * own game, so there's room to keep adding titles.
  *   1 Lights Out (44)   2 Simon (45)        3 Sidecar Hero (42)
  *   4 Doom (43)         5 Ms. Pac-Man (46)  6 Super Mario (47)
- *   7 Tetris (48)       8 Mario Bros (49)   9-14 free (light up, no action yet)
+ *   7 Tetris (48)       8 Mario Bros (49)   9 Frogger (50)
+ *   10-14 free (light up, no action yet)
  * Ms. Pac-Man/Super Mario/Tetris/Mario Bros are NES ROMs via nes_kem.arm.
  * argv[2] = KEYMAP_ALL: input codes for buttons 1-14, then page 1, page 2.
  * Build: zig cc -target arm-linux-musleabi -mcpu=arm926ej_s -Os -std=gnu99 -static -s
@@ -31,7 +32,8 @@ static const MenuItem items[14]={
     {47,"SUPER MARIO", 120,20,15, 250,90,70},
     {48,"TETRIS",      20,60,110, 80,170,255},
     {49,"MARIO BROS",  110,55,10, 250,160,60},
-    {0,"",0,0,0,0,0,0},{0,"",0,0,0,0,0,0},{0,"",0,0,0,0,0,0},
+    {50,"FROGGER",     60,90,10,  170,230,60},
+    {0,"",0,0,0,0,0,0},{0,"",0,0,0,0,0,0},
     {0,"",0,0,0,0,0,0},{0,"",0,0,0,0,0,0},{0,"",0,0,0,0,0,0},
 };
 /* Exit code for a button index (0-13 side, 14 page 1, 15 page 2), 0 = none. */
@@ -55,11 +57,11 @@ static void render(Canvas*c,int s,const int*held){
 }
 #ifdef HOST_BUILD
 int main(void){
-    int held[16]={0};held[8]=1;   /* pretend button 9 (first free slot) is held */
+    int held[16]={0};held[9]=1;   /* pretend button 10 (first free slot) is held */
     Canvas c=canvas_new(PW,PH);
     render(&c,0,held);gfx_save_raw(&c,"menu0.raw");
     render(&c,1,held);gfx_save_raw(&c,"menu1.raw");
-    static const int want[16]={44,45,42,43,46,47,48,49,0,0,0,0,0,0,0,0};
+    static const int want[16]={44,45,42,43,46,47,48,49,50,0,0,0,0,0,0,0};
     for(int i=0;i<16;i++)if(action(i)!=want[i]){printf("action(%d) FAIL got %d want %d\n",i,action(i),want[i]);return 1;}
     printf("actions ok (14 distinct slots, no mirror)\n");return 0;
 }
