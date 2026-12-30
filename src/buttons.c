@@ -5,13 +5,16 @@
  *   1 Lights Out (44)   2 Simon (45)        3 Sidecar Hero (42)
  *   4 Doom (43)         5 Ms. Pac-Man (46)  6 Super Mario (47)
  *   7 Tetris (48)       8 Mario Bros (49)   9 Frogger (50)
- *   10-14 free (light up, no action yet)
+ *   10-12 free (light up, no action yet)
+ *   13 Hourglass (51)   14 Screensavers: opens a second page, handled in here:
+ *      1 Matrix (52)    2 Lava Lamp (53)    3 Bat Colony (54)
+ *      14 or Page 2 = back to the main menu
  * Ms. Pac-Man/Super Mario/Tetris/Mario Bros are NES ROMs via nes_kem.arm.
  * argv[2] = KEYMAP_ALL: input codes for buttons 1-14, then page 1, page 2.
  * Build: zig cc -target arm-linux-musleabi -mcpu=arm926ej_s -Os -std=gnu99 -static -s
  *        -o bin/menu.arm src/buttons.c -lm
  *   (or arm-linux-gnueabi-gcc -O2 -march=armv5te -static -fcommon, like the others)
- * Preview on a PC: gcc -DHOST_BUILD, writes menu0.raw + menu1.raw (320x480 RGB565).
+ * Preview on a PC: gcc -DHOST_BUILD, writes menu0-3.raw (320x480 RGB565).
  */
 #include "gfx.h"
 #include <time.h>
@@ -22,8 +25,10 @@
 
 /* fill + edge stored as RGB components (rgb565() isn't a constant initializer) */
 typedef struct { int rc; const char*name; unsigned char fr,fg,fb, er,eg,eb; } MenuItem;
-/* 14 slots, one per side button. rc 0 = empty slot (no game yet). */
-static const MenuItem items[14]={
+#define GO_MAIN   -1        /* rc < 0 switches page instead of exiting */
+#define GO_SAVERS -2
+/* 14 slots per page, one per side button. rc 0 = empty slot (no game yet). */
+static const MenuItem items[2][14]={{
     {44,"LIGHTS OUT",  100,70,10, 245,185,60},
     {45,"SIMON",       75,25,100, 190,110,240},
     {42,"SIDECAR HERO",18,42,100, 90,140,250},
@@ -33,11 +38,23 @@ static const MenuItem items[14]={
     {48,"TETRIS",      20,60,110, 80,170,255},
     {49,"MARIO BROS",  110,55,10, 250,160,60},
     {50,"FROGGER",     60,90,10,  170,230,60},
-    {0,"",0,0,0,0,0,0},{0,"",0,0,0,0,0,0},
     {0,"",0,0,0,0,0,0},{0,"",0,0,0,0,0,0},{0,"",0,0,0,0,0,0},
-};
-/* Exit code for a button index (0-13 side, 14 page 1, 15 page 2), 0 = none. */
-static int action(int idx){ return (idx>=0&&idx<14)?items[idx].rc:0; }
+    {51,"HOURGLASS",   95,70,25,  228,186,92},
+    {GO_SAVERS,"SCREENSAVERS", 15,75,80, 80,215,220},
+},{
+    {52,"MATRIX",      5,60,20,   60,230,100},
+    {53,"LAVA LAMP",   95,25,100, 215,110,235},
+    {54,"BAT COLONY",  90,15,20,  230,70,70},
+    {0,"",0,0,0,0,0,0},{0,"",0,0,0,0,0,0},{0,"",0,0,0,0,0,0},{0,"",0,0,0,0,0,0},
+    {0,"",0,0,0,0,0,0},{0,"",0,0,0,0,0,0},{0,"",0,0,0,0,0,0},{0,"",0,0,0,0,0,0},{0,"",0,0,0,0,0,0},{0,"",0,0,0,0,0,0},
+    {GO_MAIN,"BACK",   50,50,60,  170,170,190},
+}};
+static int page=0;          /* 0 = main menu, 1 = screensavers */
+/* Exit code (or GO_*) for a button index (0-13 side, 14 page 1, 15 page 2), 0 = none. */
+static int action(int idx){
+    if(idx==15&&page) return GO_MAIN;
+    return (idx>=0&&idx<14)?items[page][idx].rc:0;
+}
 
 static void row(Canvas*c,int r,uint16_t fill,uint16_t edge,const char*name){
     int y=6+r*68,h=62;                /* same row spacing as the games */
@@ -49,8 +66,8 @@ static void row(Canvas*c,int r,uint16_t fill,uint16_t edge,const char*name){
 static void render(Canvas*c,int s,const int*held){
     gfx_clear(c,rgb565(8,8,12));
     for(int r=0;r<ROWS;r++){
-        int slot=s*ROWS+r; const MenuItem*m=&items[slot];
-        if(m->rc) row(c,r,rgb565(m->fr,m->fg,m->fb),rgb565(m->er,m->eg,m->eb),m->name); /* a game */
+        int slot=s*ROWS+r; const MenuItem*m=&items[page][slot];
+        if(m->rc) row(c,r,rgb565(m->fr,m->fg,m->fb),rgb565(m->er,m->eg,m->eb),m->name); /* in use */
         else      row(c,r, held[slot]>0?rgb565(235,60,60):rgb565(18,18,25),
                            rgb565(45,45,60), "");             /* free slot */
     }
@@ -61,9 +78,14 @@ int main(void){
     Canvas c=canvas_new(PW,PH);
     render(&c,0,held);gfx_save_raw(&c,"menu0.raw");
     render(&c,1,held);gfx_save_raw(&c,"menu1.raw");
-    static const int want[16]={44,45,42,43,46,47,48,49,50,0,0,0,0,0,0,0};
-    for(int i=0;i<16;i++)if(action(i)!=want[i]){printf("action(%d) FAIL got %d want %d\n",i,action(i),want[i]);return 1;}
-    printf("actions ok (14 distinct slots, no mirror)\n");return 0;
+    held[9]=0;page=1;
+    render(&c,0,held);gfx_save_raw(&c,"menu2.raw");
+    render(&c,1,held);gfx_save_raw(&c,"menu3.raw");
+    static const int want[2][16]={{44,45,42,43,46,47,48,49,50,0,0,0,51,GO_SAVERS,0,0},
+                                  {52,53,54,0,0,0,0,0,0,0,0,0,0,GO_MAIN,0,GO_MAIN}};
+    for(page=0;page<2;page++)for(int i=0;i<16;i++)if(action(i)!=want[page][i]){
+        printf("page %d action(%d) FAIL got %d want %d\n",page,i,action(i),want[page][i]);return 1;}
+    printf("actions ok (both pages)\n");return 0;
 }
 #else
 #include <fcntl.h>
@@ -87,7 +109,8 @@ int main(int argc,char**argv){
         while(evfd>=0&&read(evfd,&ev,sizeof ev)==(int)sizeof ev){
             if(ev.type!=EV_KEY||ev.code>=KMAX||ev.value!=1)continue;
             int idx=keymap[ev.code]; if(idx<0)continue;
-            int rc=action(idx); if(rc)return rc;
+            int rc=action(idx); if(rc>0)return rc;
+            if(rc<0){ page=(rc==GO_SAVERS); memset(held,0,sizeof held); continue; }
             held[idx]=8;
         }
         for(int i=0;i<16;i++)if(held[i]>0)held[i]--;

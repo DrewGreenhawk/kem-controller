@@ -26,6 +26,7 @@ put bin/menu.arm        "$G/menu"
 put bin/lightsout.arm   "$G/lightsout.arm"
 put bin/simon.arm       "$G/simon.arm"
 put bin/frogger.arm     "$G/frogger.arm"
+for f in hourglass matrix lavalamp batcolony; do put bin/$f.arm "$G/$f.arm"; done
 put emulator/infones/host/nes_kem.arm "$N/nes_kem.arm"
 for f in splash/*.rle; do put "$f" "$SP/${f##*/}"; done
 # launcher last, so a failed copy above leaves the old one in place
