@@ -25,11 +25,13 @@ put bin/doom.arm        "$B/doom"
 put bin/menu.arm        "$G/menu"
 put bin/lightsout.arm   "$G/lightsout.arm"
 put bin/simon.arm       "$G/simon.arm"
+put bin/frogger.arm     "$G/frogger.arm"
+for f in hourglass matrix lavalamp batcolony; do put bin/$f.arm "$G/$f.arm"; done
 put emulator/infones/host/nes_kem.arm "$N/nes_kem.arm"
 for f in splash/*.rle; do put "$f" "$SP/${f##*/}"; done
 # launcher last, so a failed copy above leaves the old one in place
 L=/var/volatile/flash/kem/launch.sh
 cp deploy/launch.sh $L.new && chmod 755 $L.new && cmp deploy/launch.sh $L.new && mv $L.new $L || fail launch.sh
 sync
-for r in mspacman.nes supermario.nes; do [ -f "$N/$r" ] || echo "note: $N/$r is missing (not in the repo, supply your own)"; done
+for r in mspacman.nes supermario.nes tetris.nes mariobros.nes; do [ -f "$N/$r" ] || echo "note: $N/$r is missing (not in the repo, supply your own)"; done
 echo "=== INSTALLED. Power-cycle to see it. ==="

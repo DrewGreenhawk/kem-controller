@@ -2,6 +2,46 @@
 
 Written 2026-12-26 from the Claude Code session logs, the project files and the saved notes. Covers the work done that day: deploying the color UI, mapping the button LEDs, and lighting the menu, Swarm and Doom. The custom firmware, games and splash already existed, and how they were made is not covered here.
 
+## Update 2026-12-29: 14-button menu, Frogger, screensavers, hourglass timer
+
+Installed on the KEM. The user tried each piece from RAM, then confirmed the final build after a power cycle.
+
+- The menu is no longer mirrored: each of the 14 side buttons has its own slot. 10-12 are free.
+
+| Button | Opens | Exit code |
+|---|---|---|
+| 1 | Lights Out | 44 |
+| 2 | Simon | 45 |
+| 3 | Sidecar Hero | 42 |
+| 4 | Doom | 43 |
+| 5 | Ms. Pac-Man | 46 |
+| 6 | Super Mario Bros. | 47 |
+| 7 | Tetris (Tengen) | 48 |
+| 8 | Mario Bros. | 49 |
+| 9 | Frogger | 50 |
+| 13 | Hourglass timer | 51 |
+| 14 | Screensavers page: 1 Matrix, 2 Lava Lamp, 3 Bat Colony, 14 or Page 2 back | 52, 53, 54 |
+
+- See `GAMES.md` for Frogger, the hourglass and the screensavers.
+- New files in `/var/volatile/flash2`: `tetris.nes` and `mariobros.nes` (copyrighted, never commit). In its `kem/bin`: `frogger.arm`, `hourglass.arm`, `matrix.arm`, `lavalamp.arm`, `batcolony.arm`. `flash2` has 2.4 MB free.
+- Rollback copies on the KEM: `menu.nine` with `launch.sh.nine` (games only, 1-9), and `menu.six` with `launch.sh.six` (mirrored six-game menu). Restore both files of a pair, then power-cycle:
+
+```sh
+cp /var/volatile/flash2/kem/bin/menu.nine /var/volatile/flash2/kem/bin/menu
+cp /var/volatile/flash/kem/launch.sh.nine /var/volatile/flash/kem/launch.sh
+```
+
+Learned along the way:
+
+- **Don't run `ledctl` for each LED update.** It turns every LED off when it starts, so the lights blink. Link `kem_led/kem_led.c` instead; it writes only what changed.
+- The two panels share about 27 `FBIOPAN_DISPLAY` refreshes a second, so about 14 each when both move.
+- There is no FPU. Per-pixel float math ran the first lava lamp at about 2 frames a second; integer math and drawing only changed pixels fixed it.
+- Moving objects can step about 15 pixels per frame. Test for "would reach the target this step", not "is within N pixels", or they overshoot forever.
+- `fopen` pulls in `malloc`, which Zig can't link here. Use `open`/`read`/`write`.
+- The KEM has no `setsid`. A tar made on Windows loses the execute bits, so `chmod 755` after unpacking.
+- To fake a button press for a test, write a 16-byte `input_event` to `/dev/input/event0` and follow it with a sync event (16 zero bytes). Without the sync, programs never see the press.
+- Serial transfers slow down a lot while a program is drawing. Stop it first.
+
 ## Update 2026-12-29: Lights Out hard mode
 
 Installed on the KEM. The user confirmed easy and hard from RAM, then confirmed it works after a power cycle.
@@ -82,7 +122,7 @@ Nothing is outstanding.
 1. `/etc/init.d/whiteharbor.sh` mounts `/dev/mtdblock9` (jffs2, 2 MB) at `/var/volatile/flash`, then runs `/opt/kem/launch.sh`.
 2. The launcher in use is `/var/volatile/flash/kem/launch.sh`. It reads `/opt/kem/kem.conf`, runs the stock `/bin/ipphone` for 5 s, then kills it.
 3. It mounts `/dev/mtdblock10` at `/var/volatile/flash2` and plays the 39-frame splash.
-4. It loops on `menu`. Exit code 42 opens Swarm, 43 Doom, 44 Lights Out, 45 Simon, 46 Ms. Pac-Man, 47 Super Mario Bros.
+4. It loops on `menu`. Exit code 42 opens Swarm, 43 Doom, 44 Lights Out, 45 Simon; 46-54 are listed in the 14-button menu update above.
 
 Don't add an `fbset` call: the 16bpp reset turned the color display gray.
 
@@ -92,16 +132,21 @@ In `/var/volatile/flash2/kem/bin` (mtd10; put new games here):
 
 | File | Purpose |
 |---|---|
-| `menu` | Six-game menu (`bin/menu.arm`) |
-| `lightsout.arm`, `simon.arm` | Games |
+| `menu` | 14-button menu with a screensavers page (`bin/menu.arm`) |
+| `menu.nine`, `menu.six` | Previous menus, for rollback |
+| `lightsout.arm`, `simon.arm`, `frogger.arm` | Games |
+| `hourglass.arm` | One-hour timer |
+| `matrix.arm`, `lavalamp.arm`, `batcolony.arm` | Screensavers |
 | `lightsout.arm.easy` | Previous Lights Out without hard mode, for rollback |
 
-In `/var/volatile/flash/kem` (mtd9, 272 KB free at last check):
+In `/var/volatile/flash/kem` (mtd9, 264 KB free at last check):
 
 | File | Purpose |
 |---|---|
-| `launch.sh` | Current launcher: splash sweep, six-game menu (falls back to `bin/buttons` if `menu` is missing) |
-| `launch.sh.four` | Previous: four-game menu |
+| `launch.sh` | Current launcher: splash sweep, 14-button menu (falls back to `bin/buttons` if `menu` is missing) |
+| `launch.sh.nine` | Previous: nine-game menu |
+| `launch.sh.six` | Before that: six-game menu |
+| `launch.sh.four` | Before that: four-game menu |
 | `launch.sh.doom` | Before that: two-game menu with twinkle, Swarm and Doom lights |
 | `launch.sh.swarm` | Before that: twinkle and Swarm lights |
 | `launch.sh.twinkle` | Before that: twinkle only |

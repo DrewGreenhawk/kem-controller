@@ -18,7 +18,8 @@ VBLANK never fires — screen stays black, PPU rendering never enables. See
 ## Known issue
 - **Ultimate Frogger Champion (mapper 3 / CNROM, unlicensed):** CPU runs (RAM active)
   but never enables PPU rendering — stays black. Likely an unlicensed-ROM / bus-conflict
-  or timing quirk in this build. Mapper-0 games are the safe target. Revisit later.
+  or timing quirk in this build. Revisit later.
+  It is not mapper 3 in general: Tetris (Tengen), also mapper 3, works.
 
 ## Headless harness (`host/InfoNES_System_host.cpp`)
 Boots a ROM, runs N frames, dumps PPM snapshots + non-black pixel counts — used to
@@ -38,7 +39,8 @@ ROMs are NOT in the repo (copyright) — supply your own `.nes` (owned dumps / h
    is landscape and the panels are portrait).
 
 ## KEM device port (`infones/host/InfoNES_System_kem.cpp`) - WORKS ON HARDWARE
-Ms. Pac-Man and Super Mario Bros. (both mapper 0) confirmed playable on the KEM on 2026-12-27.
+Ms. Pac-Man and Super Mario Bros. (both mapper 0) confirmed playable on the KEM on 2026-12-27,
+Mario Bros. (mapper 0) and Tetris (Tengen, mapper 3) on 2026-12-29, both at 60 fps.
 
 - **fb0** = NES game, 256x240 centered 1x. **fb1** = HUD, drawn once.
 - **Input** = event0 via KEYMAP_GAME: 1=Up 2=Down 3=Left 4=Right 8=A 9=B 10=Select 11=Start;
