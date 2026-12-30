@@ -1,7 +1,7 @@
 /* Matrix rain screensaver -- green code falls from the top screen (fb0) into the
- * bottom (fb1); the side buttons flicker green as a stream passes their row.
+ * bottom (fb1); 3-4 green button lights fall in step with the streams.
  * Any button exits. Build: arm-linux-gnueabi-gcc -O2 -march=armv5te -static -fcommon -w
- *   src/matrix.c -lm -o bin/matrix.arm   (preview: gcc -DHOST_BUILD) */
+ *   src/matrix.c kem_led/kem_led.c -lm -o bin/matrix.arm   (preview: gcc -DHOST_BUILD) */
 #include "gfx.h"
 #include "saver.h"
 #include <stdlib.h>
@@ -47,11 +47,27 @@ static void render(Canvas*c,int screen){
         }
     }
 }
+/* LEDs: follow the heads of NLED streams, so 3-4 lights fall down the buttons in
+ * step with the screen. When a stream runs off the bottom, its light moves to one
+ * that is just entering at the top, kept clear of the other lights. */
+#define NLED 4
+#define BTNH (PH/7.0f)
+static int led_col[NLED]={-1,-1,-1,-1};
+static int led_clear(int me,int c){
+    for(int j=0;j<NLED;j++) if(j!=me&&led_col[j]>=0){
+        float d=col[c].y-col[led_col[j]].y;
+        if(led_col[j]==c||(d<BTNH&&d>-BTNH)) return 0; }
+    return 1;
+}
 static void leds(unsigned char*st){
-    for(int b=0;b<14;b++){
-        float wy = (b<7)? (b+0.5f)*PH/7.0f : PH+(b-7+0.5f)*PH/7.0f;
-        for(int i=0;i<NCOL;i++) if(col[i].y>wy-COLH*1.6f && col[i].y<wy+COLH*1.6f){ st[b]=1; break; }
+    static int started=0;
+    for(int j=0;j<NLED;j++){
+        if(led_col[j]>=0&&col[led_col[j]].y>=WORLDH) led_col[j]=-1;
+        if(led_col[j]<0) for(int c=0;c<NCOL;c++)
+            if(col[c].y>=0&&col[c].y<(started?2*BTNH:WORLDH)&&led_clear(j,c)){ led_col[j]=c; break; }
+        if(led_col[j]>=0){ int b=(int)(col[led_col[j]].y/BTNH); if(b>=0&&b<14) st[b]=1; }
     }
+    started=1;
 }
 #ifdef HOST_BUILD
 #include <stdio.h>

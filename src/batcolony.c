@@ -2,7 +2,7 @@
  * branches reach left at button heights. Now and then a red bat flutters in and
  * hangs from a branch; the button beside that branch glows red while it roosts.
  * Ties back to the DG-bat splash. Any button exits.
- * Build: arm-linux-gnueabi-gcc -O2 -march=armv5te -static -fcommon -w src/batcolony.c -lm
+ * Build: arm-linux-gnueabi-gcc -O2 -march=armv5te -static -fcommon -w src/batcolony.c kem_led/kem_led.c -lm
  *   -o bin/batcolony.arm   (preview: gcc -DHOST_BUILD) */
 #include "gfx.h"
 #include "saver.h"
@@ -50,13 +50,15 @@ static void update(float dt){
         b->flap+=dt*16; b->sway+=dt*2;
         if(b->st==B_FLYIN){
             float dx=b->tx-b->x, dy=b->ty-b->y, d=sqrtf(dx*dx+dy*dy);
-            if(d<4){ b->st=B_HANG; b->x=b->tx; b->y=b->ty; }
+            /* land when this step would reach the tip: a fixed distance gets overshot at
+             * low frame rates, and the bat then flaps at the branch forever */
+            if(d<=150*dt+2){ b->st=B_HANG; b->x=b->tx; b->y=b->ty; }
             else { float s=150*dt/d; b->x+=dx*s*(1+0.0f); b->y+=dy*s; b->x+=sinf(b->flap*0.5f)*2; }
         } else if(b->st==B_HANG){
             b->t-=dt; if(b->t<=0){ b->st=B_FLYOUT; b->tx=(rand()&1)?-30:PW+30; b->ty=b->y-80-(rand()%120); }
         } else if(b->st==B_FLYOUT){
             float dx=b->tx-b->x, dy=b->ty-b->y, d=sqrtf(dx*dx+dy*dy);
-            if(d<6||b->x<-25||b->x>PW+25) b->st=B_EMPTY;
+            if(d<=170*dt+2||b->x<-25||b->x>PW+25) b->st=B_EMPTY;
             else { float s=170*dt/d; b->x+=dx*s; b->y+=dy*s; }
         }
     }
@@ -90,7 +92,7 @@ static void render(Canvas*c,int screen){
     }
 }
 static void leds(unsigned char*st){
-    for(int i=0;i<NBAT;i++) if(bat[i].st==B_HANG||bat[i].st==B_FLYIN) st[BR_BTN[bat[i].br]-1]=2; /* red */
+    for(int i=0;i<NBAT;i++) if(bat[i].st==B_HANG) st[BR_BTN[bat[i].br]-1]=2; /* red */
 }
 static void set_colors(void){ SKY=rgb565(6,8,22); TRUNK=rgb565(55,38,24); BARK=rgb565(80,56,34);
     BATC=rgb565(210,40,40); MOON=rgb565(230,228,200); STAR=rgb565(120,120,150); }
